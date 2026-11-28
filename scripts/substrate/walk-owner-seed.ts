@@ -331,9 +331,10 @@ const SCHEMAS: Row[] = [
       "add or update a [MUST-FAIL] *.test.* file alongside non-test source edits (failing on the base and passing on " +
       "the change). When change_wanted (unscoped) answers wanted: false on an operational gap, invoke an operational " +
       "maintenance tool (such as walk_trees_reclaim) if one resolves the state, or answer none once nothing callable " +
-      "resolves it. " +
+      "resolves it. After git_land succeeds on an open gap, call gap_recheck with that landing's call_id to verify the counterfactual fix. " +
       USES_WORDS + " " + JSON_ONLY,
-    context_budget: 98304,
+    context_budget: 65536,
+    reads_budget: 16384,
     rank_context: true,
     // A request either names the next call or declines (none); the walk reads a request without a pointer as a decline.
     schema: {
@@ -593,7 +594,13 @@ SCHEMAS.push({
   context: [{ shape: "repository", latest_by: "repo" }, { shape: "failure", where: { refused: "schema" } }],
 });
 const asked = SCHEMAS.find((s) => s.target === "request") as Row;
-SCHEMAS.push({ ...asked, variant: "gap", inputs: ["gap"] });
+SCHEMAS.push({
+  ...asked,
+  variant: "gap",
+  inputs: ["gap"],
+  context_budget: 28672,
+  reads_budget: 8192,
+});
 // Where a gap's change belongs, when no stack named it (the "The system finds it" ruling): the gap names its repo and
 // failing tests, and its row says localized false. The walk's own calls find the source file (code search and reads),
 // and this judgment names it, citing the answers that show it; the held-gap release reads it as the gap's edit site.
@@ -821,6 +828,12 @@ await ensure({ shape: "requires", for: "git_land", needs: "land_verdict", where:
 // satisfies a stale git_land request naming an older clone.
 await ensure({ shape: "requires", for: "git_land", needs: "gitDiff", where: { cwd: { "x-pointer": "cwd" }, tree: NEWEST_TREE }, latest_by: "cwd", group: "diff" },
   { for: "git_land", needs: "gitDiff" }, "requires git_land gitDiff");
+await ensure({ shape: "requires", for: "gap_recheck", needs: "gitLand", where: { call_id: { "x-pointer": "call_id" } }, latest_by: "call_id", group: "landed" },
+  { for: "gap_recheck", needs: "gitLand" }, "requires gap_recheck gitLand");
+await ensure({ shape: "requires", for: "gap_recheck", needs: "gap", where: {}, latest_by: "gap_id" },
+  { for: "gap_recheck", needs: "gap" }, "requires gap_recheck gap");
+await ensure({ shape: "requires", for: "activity_template", needs: "stability", where: { keeps_up: true, window_end_t: { "x-max-age-s": 7200 } }, latest_by: "shape" },
+  { for: "activity_template", needs: "stability" }, "requires activity_template stability");
 // A diff waits for a commit of the clone's newest edit, since it reads commits only: git_diff is called only once
 // the clone's newest committed tree is known, from a commit newer than every edit there (never from gitWorktree alone,
 // so clean clones are not redundantly diffed and commits always precede checks). Needed besides a wanted change or an
@@ -998,8 +1011,10 @@ await ensure({
 // prior_count caps how much of its move's coarser record a cell inherits (records' nested levels; the USER: "Cap
 // inheritance"). Uncapped, a move's record from every request swamped a cell's own: the request move fell from .25 to
 // .03 on failures inherited from other requests. The value is the USER's: "4 grades".
-await ensure({ shape: "credits", target: "selection", w_person: 1, w_lapse: 1, w_close: 1, gamma: 0.7, depth: 12, w_check: 0.5, promise_window: 6, prior_count: 4 },
+await ensure({ shape: "credits", target: "selection", w_person: 1, w_lapse: 1, w_close: 1, gamma: 0.7, depth: 12, w_check: 0.5, w_use_win: 0, promise_window: 6, prior_count: 4 },
   { target: "selection" }, "credits selection");
+await ensure({ shape: "credits", target: "stability", window_s: 3600 },
+  { target: "stability" }, "credits stability");
 // Where a move starts when records' fold has no record for it, at its kind either: the owner's default prior (USER ruling
 // 11-23, a never-run move starts from its kind's record, else the owner's p0). 1/1 is the start the fold held as a
 // constant. It is a setting the owner changes by writing a row, with no change of code, so it is written only when none

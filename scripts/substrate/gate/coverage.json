@@ -2483,7 +2483,7 @@
     },
     "/usr/local/share/substrate/active-scripts/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "c1c1cd94b136a60dfa643166a4daf85cb22afe61",
+      "src_blob": "69776de785969cb8c5a5ed651c98e43f2bdddab9",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2494,12 +2494,12 @@
       "evidence": {
         "accepted": "claimed by hand with walk-owner-seed-rows.sh, walk-owner-seed-repositories.sh and walk-owner-seed-clone-repo.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "777ac0be752a35999a0ed2b44f52a52b559deb92"
+        "mutated_blob": "b4296dfc40bceb2610962b4cb8a6ece061a9f353"
       }
     },
     "/vessels/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "c1c1cd94b136a60dfa643166a4daf85cb22afe61",
+      "src_blob": "69776de785969cb8c5a5ed651c98e43f2bdddab9",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2510,7 +2510,7 @@
       "evidence": {
         "accepted": "claimed by hand with walk-owner-seed-rows.sh, walk-owner-seed-repositories.sh and walk-owner-seed-clone-repo.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "777ac0be752a35999a0ed2b44f52a52b559deb92"
+        "mutated_blob": "b4296dfc40bceb2610962b4cb8a6ece061a9f353"
       }
     },
     "/usr/lib/systemd/system/records-vessel.service.d/50-restart-with-deps.conf": {

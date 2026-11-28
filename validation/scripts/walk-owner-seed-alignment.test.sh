@@ -120,8 +120,12 @@ const hasConceptWords = (s: Row | undefined) => {
   return ["conceptSearch", "docSection", "vessel_construction_pattern", "impulse_activity_pattern", "rejected_approach", "uses"].every((w) => d.includes(w));
 };
 leg(
-  [req, reqGap].every((r) => r?.rank_context === true && r?.context_budget === 98304 && hasConceptWords(r)),
-  "(b) request ('' and 'gap') carry rank_context: true, context_budget: 98304, and conceptSearch polarity guidance",
+  [req, reqGap].every((r) => r?.rank_context === true && hasConceptWords(r))
+    && req?.context_budget === 65536
+    && req?.reads_budget === 16384
+    && reqGap?.context_budget === 28672
+    && reqGap?.reads_budget === 8192,
+  "(b) request ('' and 'gap') carry rank_context: true, Wave 11F bounded context/reads budgets, and conceptSearch polarity guidance",
 );
 
 const tmpl = schemaOf(s1.rows, "activity_template", "");
@@ -283,6 +287,23 @@ leg(
     && Array.isArray(tmpl?.context) && tmpl.context.some((c: Row) => c?.shape === "request_acts" && c?.latest_by === "shape")
     && Array.isArray(tmplGap?.context) && tmplGap.context.some((c: Row) => c?.shape === "request_acts" && c?.latest_by === "shape"),
   "(k) Wave 10E: change_wanted/unscoped settled context, shape_schema/open non-constitutional governance, stall_rule slice_hops: 8, request_acts context on activity_template",
+);
+
+const reqRecheckLand = s1.rows.filter((r) => r.shape === "requires" && r.for === "gap_recheck" && r.needs === "gitLand").at(-1);
+const reqRecheckGap = s1.rows.filter((r) => r.shape === "requires" && r.for === "gap_recheck" && r.needs === "gap").at(-1);
+const reqTplStab = s1.rows.filter((r) => r.shape === "requires" && r.for === "activity_template" && r.needs === "stability").at(-1);
+const selCredits = s1.rows.filter((r) => r.shape === "credits" && r.target === "selection").at(-1);
+const stabCredits = s1.rows.filter((r) => r.shape === "credits" && r.target === "stability").at(-1);
+leg(
+  JSON.stringify(reqGap?.inputs) === JSON.stringify(["gap"])
+    && reqGap?.context_budget === 28672 && reqGap?.reads_budget === 8192
+    && reqRecheckLand?.group === "landed" && reqRecheckLand?.latest_by === "call_id"
+    && JSON.stringify(reqRecheckLand?.where) === JSON.stringify({ call_id: { "x-pointer": "call_id" } })
+    && reqRecheckGap?.latest_by === "gap_id"
+    && JSON.stringify(reqTplStab?.where) === JSON.stringify({ keeps_up: true, window_end_t: { "x-max-age-s": 7200 } })
+    && selCredits?.w_use_win === 0
+    && stabCredits?.window_s === 3600,
+  "(l) Wave 11F: request/gap bounded budgets, gap_recheck & stability requires rows, w_use_win: 0, credits stability window_s: 3600",
 );
 
 process.exit(failed === 0 ? 0 : 1);
