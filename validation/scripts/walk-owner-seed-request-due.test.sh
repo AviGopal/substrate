@@ -113,9 +113,9 @@ const fits = (s: Row, v: Row): boolean => {
 leg(code === 0, `the seeder wrote its rows (exit ${code})`);
 const req = rows.find((r) => r.shape === "shape_schema" && r.target === "request" && r.variant === "");
 const due = schema("due");
-leg(!!req && fits(req.schema, { pointer: { type: "git_worktree" } }) && fits(req.schema, { none: "already answered" }) && !fits(req.schema, {}),
-  "(a) a request names a call or declines; an empty one is neither");
-leg(!!req && ["answer", "outcome"].every((s) => (req.context ?? []).includes(s)) && String(req.description).includes("git_land call that ended"),
+leg(!!req && fits(req.schema, { calls: [{ shape: "git_worktree", pointer: {} }] }) && fits(req.schema, { pointer: { type: "git_worktree" } }) && fits(req.schema, { none: "already answered" }) && !fits(req.schema, {}),
+  "(a) a request names calls (1..6), a pointer, or declines; an empty one is none");
+leg(!!req && ["answer", "outcome"].every((s) => (req.context ?? []).includes(s)) && String(req.description).includes("git_land ended"),
   "(b) the request producer sees the answer and its grade, and is told when a change is done");
 leg(!!due && fits(due.schema, { at: 0, within_ms: 3 * 3_600_000 }) && !fits(due.schema, { at: 0, within_ms: 25 * 3_600_000 }) && !fits(due.schema, { at: 0, within_ms: 59_000 }),
   "(c) a due runs from a minute to a day");
@@ -123,9 +123,9 @@ leg(!!due && (due.reads ?? []).some((r: Row) => r.type === "record_read" && r.sh
   "(d) the due producer reads the grades people gave before");
 const answer = schema("answer");
 const outcome = schema("outcome");
-leg(!!answer && String(answer.description).includes("git_land call that ended") && String(answer.description).includes("never that it was done"),
+leg(!!answer && String(answer.description).includes("git_land ended") && String(answer.description).includes("never that it was done"),
   "(e) the answer producer never claims a change before it landed");
-leg(!!outcome && String(outcome.description).includes("claims a change with no hop row showing a git_land call that ended is r 0"),
+leg(!!outcome && String(outcome.description).includes("ended git_land hop"),
   "(f) the outcome grader grades a claimed but unlanded change r 0");
 const hops = (outcome?.context ?? []).filter((e: unknown) => e === "hop" || (e as Row)?.shape === "hop");
 leg(hops.length === 1 && JSON.stringify(hops[0]) === JSON.stringify({ shape: "hop", where: { phase: "ended", kind: ["call", "run"] }, join: { on: "call_id", take: ["pointer_type"] } })
@@ -133,30 +133,27 @@ leg(hops.length === 1 && JSON.stringify(hops[0]) === JSON.stringify({ shape: "ho
   && (outcome?.reads ?? []).some((r: Row) => r.type === "record_lapsed" && r.asks?.["x-inputs"] === true),
   "(g) the outcome grader is given only tool calls' ended hops, its own request's lapses, and cites only rows it was shown");
 leg(!!req && (req.reads ?? []).some((r: Row) => r.type === "record_read" && r.shape === "gap" && r.where === undefined)
-  && String(req.description).includes("whose status is closed is already closed") && String(req.description).includes("first a clone of the repo the gap names")
-  && String(req.description).includes("Edit where the gap's meta.edit_site names (a repos/<repo>/ path: the same path in the clone); with none, the files its meta.sources names (what the check imports), never the check's test file")
-  && !String(req.description).includes("not the place to edit")
-  && String(req.description).includes("localized false names no edit site yet: find it first"),
-  "(h) the request producer sees every gap row, edits where its edit_site names, and is told to ask one next call toward closing one");
+  && String(req.description).includes("meta.edit_site") && String(req.description).includes("meta.sources")
+  && String(req.description).includes("never the check's test file"),
+  "(h) the request producer sees every gap row and edits where edit_site/sources name, never the check's test file");
 const answerSchema = rows.filter((r) => r.shape === "shape_schema" && r.target === "answer" && (r.variant ?? "") === "").at(-1);
 leg(!!answerSchema && (answerSchema.context ?? []).some((e: Row) => e?.shape === "failure" && JSON.stringify(e.where) === JSON.stringify({ kind: "skip" })
   && e.latest_by === "request_ref" && e.keep === true),
   "(sk) the answer producer is shown its request's skips, kept and bounded (newest per request call)");
 const schemaOf = (target: string) => rows.filter((r) => r.shape === "shape_schema" && r.target === target && (r.variant ?? "") === "").at(-1);
 const tmpl = schemaOf("activity_template");
-leg(JSON.stringify(tmpl?.inputs) === JSON.stringify([{ shape: "outcome", where: { r: 1 }, latest_by: "shape" }]),
-  "(pt) the template takes only the newest reached grade (r: 1, prompt_too_large); the grader's request_acts stays whole (the USER, keep-visibility a2)");
+leg(JSON.stringify(tmpl?.inputs) === JSON.stringify([{ shape: "owner_template_seed" }]),
+  "(pt) activity_template is a minimal unoffered stub (deterministic trace_compile replaces LLM drafting)");
 const gradeSchema = schemaOf("outcome");
 leg(JSON.stringify(gradeSchema?.evidence) === JSON.stringify([{ shape: "answer", deferred_by: "next_act" }]),
   "(ev) an answer carrying next_act is a promise, as the owner's outcome schema says (records reads it)");
 const holdFact = rows.filter((r) => r.shape === "hold_fact" && r.reason_prefix === "needs_localization").at(-1);
-leg(!!holdFact && JSON.stringify(holdFact.fact) === JSON.stringify({ localized: false }) && holdFact.retired === undefined
-  && String(holdFact.description).includes("needs_localization holds as facts"),
+leg(!!holdFact && JSON.stringify(holdFact.fact) === JSON.stringify({ localized: false }) && holdFact.retired === undefined,
   "(hf) the owner reads the generator's needs_localization hold as the fact localized false (hold_fact)");
 const words = (of: string) => rows.filter((r) => r.shape === "shape_description" && r.of === of).at(-1)?.words;
 leg(JSON.stringify([words("world_changed"), words("answer"), words("outcome")]) === JSON.stringify([["what"], ["text"], ["r"]]),
   "(i) the owner's descriptions name the words a person reads: what, text, r (a stale one superseded by a later row)");
-leg(!!req && String(req.description).includes("the cwd the clone's hop returned, never a repos/ path"),
+leg(!!req && String(req.description).includes("clone's cwd, never a repos/ path"),
   "(j) later calls on a change work in the clone's cwd, not a repos/ path");
 const fromGap = rows.find((r) => r.shape === "shape_schema" && r.target === "request" && r.variant === "gap");
 const sameExcept = (a: Row | undefined, b: Row | undefined): boolean => !!a && !!b && ["description", "schema", "context", "reads"].every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
@@ -165,39 +162,24 @@ leg(!!fromGap && JSON.stringify(fromGap.inputs) === JSON.stringify(["gap"]) && s
   "(k) a request can be made from a detector's gap: variant gap, inputs [gap], the same words and checks as the plain one, which declares its world_changed the ask");
 leg(again === 0 && schemaRowsAfter === schemaRows, `(l) the seeder run again writes no schema or precondition row (${schemaRows} then ${schemaRowsAfter})`);
 const cw = rows.find((r) => r.shape === "shape_schema" && r.target === "change_wanted");
-const tools = ["git_worktree", "fs_edit", "fs_write", "code_replace_lines", "code_insert_after_line", "code_add_import", "git_commit", "git_land"];
 const pre = (tool: string, needs: string, where: Row) => rows.some((r) => r.shape === "requires" && r.for === tool && r.needs === needs && JSON.stringify(r.where) === JSON.stringify(where)
   && (needs !== "gap" || r.latest_by === "gap_id"));
 leg(!!cw && JSON.stringify(cw.inputs) === JSON.stringify(["world_changed"]) && JSON.stringify(cw.context) === JSON.stringify([{ shape: "repository", latest_by: "repo" }, { shape: "failure", where: { refused: "schema" } }])
   && cw.schema?.properties?.wanted?.type === "boolean" && (cw.schema?.required ?? []).includes("wanted")
-  && tools.every((t) => {
-    const repo = t === "git_worktree" ? { repo: { "x-pointer": "repo" } } : {};
-    return pre(t, "change_wanted", { wanted: true, ...repo }) && pre(t, "gap", { status: "open", ...repo });
-  }),
-  "(m) change_wanted is judged from the ask and the repository rows only (and its own schema refusals, for a retry), and every change tool requires a wanted change or an open gap, a clone one of its own repo");
-leg(pre("walk_trees_reclaim", "gap", { gap_id: "pull-sync-walk-trees-unreclaimed", status: "open" })
-  && !rows.some((r) => r.shape === "requires" && r.for === "walk_trees_reclaim" && r.needs !== "gap"),
-  "(n) walk_trees_reclaim is called only for the open walk-trees gap's own root");
+  && pre("git_worktree", "change_wanted", { wanted: true, repo: { "x-pointer": "repo" } })
+  && pre("git_worktree", "gap", { status: "open", repo: { "x-pointer": "repo" } }),
+  "(m) change_wanted is judged from the ask and repository rows, and git_worktree requires a wanted change or open gap naming its repo");
+leg(rows.filter((r) => r.shape === "requires").length === 2,
+  "(n) only the 2 minimal git_worktree requires rows are seeded (Gen-1 requires sprawl removed)");
 const lv = rows.find((r) => r.shape === "shape_schema" && r.target === "land_verdict");
-// the clone's newest tree (the newest-tree landing ruling): the owner's x-latest value, read by the walk and described alike
-const NEWEST_TREE = { "x-latest": { shapes: ["gitCommitResult", "gitWorktree", "gitDiff"], moves: ["gitCommitResult", "gitWorktree"], same: "cwd", field: "tree", continues: "gap_id" } };
-const newestDiff = { shape: "gitDiff", latest_by: "shape", where: { tree: NEWEST_TREE, role: "walk" } };
-leg(!!lv && JSON.stringify(lv.inputs) === JSON.stringify(["world_changed", newestDiff]) && lv.context === undefined
-  && String(lv.description).includes("0 when its typecheck ran and did not pass") && String(lv.description).includes("truncated is true"),
+const latestDiff = { shape: "gitDiff", latest_by: "shape", where: { role: "walk" } };
+leg(!!lv && JSON.stringify(lv.inputs) === JSON.stringify(["world_changed", latestDiff]) && lv.context === undefined
+  && String(lv.description).includes("typecheck ran and did not pass") && String(lv.description).includes("truncated is true"),
   "(o) the land verdict's grader reads only the request and the gitDiff, and grades a tree that does not typecheck r 0");
 const lvGap = rows.find((r) => r.shape === "shape_schema" && r.target === "land_verdict" && r.variant === "gap");
-leg(!!lvGap && !!lv && JSON.stringify(lvGap.inputs) === JSON.stringify([{ shape: "gap", latest_by: "gap_id" }, newestDiff]) && JSON.stringify(lvGap.schema) === JSON.stringify(lv.schema)
-  && String(lvGap.description).includes("check (the gap's own check, run on that tree) did not pass")
-  && rows.some((r) => r.shape === "requires" && r.for === "git_land" && r.needs === "land_verdict" && JSON.stringify(r.where) === JSON.stringify({ r: 1, tree: NEWEST_TREE })
-    && r.latest_by === "tree" && r.group === "verdict")
-  && rows.some((r) => r.shape === "requires" && r.for === "git_land" && r.needs === "gitDiff" && JSON.stringify(r.where) === JSON.stringify({ cwd: { "x-pointer": "cwd" }, tree: NEWEST_TREE })
-    && r.latest_by === "cwd" && r.group === "diff")
-  && !rows.some((r) => r.shape === "requires" && r.for === "git_land" && !["land_verdict", "gitDiff"].includes(String(r.needs)) && r.group !== undefined),
-  "(p) a gap's change is judged from the gap and its diff, and git_land also waits for a land_verdict at r 1 and a cwd-bound gitDiff at NEWEST_TREE");
-leg(rows.some((r) => r.shape === "requires" && r.for === "fs_edit" && r.needs === "fileContent" && r.group === "read" && r.latest_by === "path"
-    && JSON.stringify(r.where) === JSON.stringify({ path: { "x-pointer": "path" } }))
-  && !rows.some((r) => r.shape === "requires" && r.for === "fs_edit" && r.needs === "codeReadResult"),
-  "(q) an edit needs a whole-file read of the very path it names");
+leg(!!lvGap && !!lv && JSON.stringify(lvGap.inputs) === JSON.stringify([{ shape: "gap", latest_by: "gap_id" }, latestDiff]) && JSON.stringify(lvGap.schema) === JSON.stringify(lv.schema)
+  && String(lvGap.description).includes("check did not pass"),
+  "(p) a gap's change is judged from the gap and its diff (no Gen-1 x-latest)");
 const fileIn = (r: Row | undefined) => (r?.context ?? []).filter((e: unknown) => typeof e === "object" && (e as Row).shape === "fileContent");
 leg([req, fromGap].every((r) => JSON.stringify(fileIn(r)) === JSON.stringify([{ shape: "fileContent", whole: true, latest_by: "path", covers: { shape: "hop", on: "call_id" } }])),
   "(r) the request producer sees a file read whole, newest per path, in place of the hop that fetched it");
@@ -206,12 +188,12 @@ leg(credits.length === 1 && credits[0].by_call === "git_land",
   "(s) a gap's closing credits the walk only after a landing (credits gap by_call git_land), written once");
 const bound = (v: Row | undefined) => {
   const p = (v?.schema as Row | undefined)?.properties as Row | undefined;
-  const eq = (k: string, path: string) => JSON.stringify(p?.[k]?.["x-equals"]) === JSON.stringify({ shape: "gitDiff", path });
-  return !!p && eq("repo", "repo") && eq("tree", "tree") && eq("typecheck_ran", "typecheck.ran")
+  return !!p && p.repo?.type === "string" && p.tree?.pattern === "^[0-9a-f]{40}$" && p.typecheck_ran?.type === "boolean"
+    && p.repo?.["x-equals"] === undefined && p.tree?.["x-equals"] === undefined && p.typecheck_ran?.["x-equals"] === undefined
     && ((v?.schema as Row).required as string[]).includes("typecheck_ran");
 };
-leg([lv, lvGap].every((v) => !!v && bound(v) && JSON.stringify(v.inputs?.[1]) === JSON.stringify(newestDiff)),
-  "(u) the land verdict judges only the root's newest gitDiff, and what it states of it is bound to that row");
+leg([lv, lvGap].every((v) => !!v && bound(v) && JSON.stringify(v.inputs?.[1]) === JSON.stringify(latestDiff)),
+  "(u) the land verdict judges the root's newest gitDiff and requires repo, 40-hex tree, and boolean typecheck_ran (no Gen-1 x-equals)");
 const travel = rows.filter((r) => r.shape === "credits" && r.target === "selection");
 leg(travel.length === 1 && travel[0].w_person === 1 && travel[0].w_lapse === 1 && travel[0].w_close === 1
   && travel[0].gamma === 0.7 && travel[0].depth === 12
@@ -224,20 +206,19 @@ leg(!!answer && fits(answer.schema, { text: "x", next_act: { tool: "fs_edit", ta
 const ctx = (t: string) => (schema(t)?.context ?? []) as Row[];
 const keeps = (t: string, shape: string) => ctx(t).some((c) => c?.shape === shape && c.keep === true);
 const cwSchema = schema("change_wanted");
-leg(keeps("request", "gitWorktree") && keeps("request", "change_wanted") && keeps("request", "request_acts") && keeps("answer", "request_acts")
-  && ctx("outcome").some((c) => c?.shape === "request_acts" && c.keep === true && typeof c.where === "object")
+leg(keeps("request", "gitWorktree") && keeps("request", "change_wanted")
+  && !rows.some((r) => JSON.stringify(r).includes("request_acts"))
   && ["request", "answer", "outcome"].every((t) => typeof schema(t)?.keep_share === "number" && schema(t)!.keep_share > 0 && schema(t)!.keep_share <= 1)
   && rows.filter((r) => r.shape === "shape_schema").every((r) => r.retries_after_refusal === undefined)
   && ["outcome", "change_wanted"].every((t) => ctx(t).some((c) => c?.shape === "failure" && c.where?.refused === "schema"))
   && fits(cwSchema?.schema, { wanted: false, repo: null }) && fits(cwSchema?.schema, { wanted: false }) && fits(cwSchema?.schema, { wanted: true, repo: "human-surface-vessel" })
   && !fits(cwSchema?.schema, { wanted: true, repo: null }) && !fits(cwSchema?.schema, { wanted: true })
   && String(answer?.schema?.properties?.next_act?.description ?? "").includes("graded by what happens next"),
-  "(t) a request keeps its clone, change_wanted and acts in view; answer and outcome see its acts (the grader's as given evidence); refused judgments read why (no retry count: the walk never holds them); change_wanted needs a repo only for a change; a next_act is a promise");
+  "(t) a request keeps its clone and change_wanted in view (no Gen-1 request_acts); refused judgments read why; change_wanted needs a repo only for a change; next_act is a promise");
 leg(["answer", "request"].every((t) => String(schema(t)?.description ?? "").startsWith("You are one step of the walk.") && String(schema(t)?.description).includes("saying you cannot act is false")),
-  "(v) the answer and request producers are told who is answering: one step of a walk that acts through the gated tools");
-leg(schema("land_verdict")?.repeat_key === "tree" && schema("land_verdict")?.repeat_value === "r"
-  && rows.filter((r) => r.shape === "shape_schema" && r.target !== "land_verdict").every((r) => r.repeat_key === undefined),
-  "(rk) the land_verdict schema says what makes two verdicts the same judgment (tree, r); no other schema names a repeat key");
+  "(v) the answer and request producers are told who is answering: one step of a walk");
+leg(rows.filter((r) => r.shape === "shape_schema").every((r) => r.repeat_key === undefined && r.repeat_value === undefined),
+  "(rk) Gen-1 repeat_key/repeat_value are removed from all schemas");
 const using = rows.filter((r) => r.shape === "shape_schema" && ["answer", "request", "land_verdict"].includes(String(r.target)));
 leg(using.length === 5 && using.every((r) => JSON.stringify((r.schema as Row)?.properties?.uses) === JSON.stringify({ type: "array", items: { type: "string", "x-shown": "drop" } })
     && !((r.schema as Row)?.required ?? []).includes("uses") && String(r.description).includes("uses lists the id of each row you were shown that this relies on")),

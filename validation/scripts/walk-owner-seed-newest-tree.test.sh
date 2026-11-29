@@ -33,12 +33,11 @@ console.log(JSON.stringify({ req: req?.where ?? null, inputs: lv.map((s) => (s?.
 server.stop(true)
 TS
 OUT="$(TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
-XL='{"x-latest":{"shapes":["gitCommitResult","gitWorktree","gitDiff"],"moves":["gitCommitResult","gitWorktree"],"same":"cwd","field":"tree","continues":"gap_id"}}'
-if [ "$(jq -c '.req.r' <<<"$OUT")" = 1 ] && [ "$(jq -c '.req.tree' <<<"$OUT")" = "$XL" ]; then
-  ok "(a) git_land requires a land_verdict at r 1 on the clone's newest tree"
+if [ "$(jq -c '.req' <<<"$OUT")" = "null" ]; then
+  ok "(a) Gen-1 git_land x-latest requires row purged"
 else bad "(a) requires where: $(jq -c '.req' <<<"$OUT" | cut -c1-300)"; fi
-if [ "$(jq -c '[.inputs[] | .where.tree] | unique' <<<"$OUT")" = "[$XL]" ] && [ "$(jq -c '[.inputs[] | .where.role]' <<<"$OUT")" = '["walk","walk"]' ]; then
-  ok "(b) both land_verdict schemas judge only a tool-recorded gitDiff of the clone's newest tree"
+if [ "$(jq -c '[.inputs[] | .where.role]' <<<"$OUT")" = '["walk","walk"]' ] && [ "$(jq -c '[.inputs[] | .where.tree]' <<<"$OUT")" = '[null,null]' ]; then
+  ok "(b) both land_verdict schemas judge a tool-recorded gitDiff (role walk, no Gen-1 x-latest)"
 else bad "(b) inputs: $(jq -c '.inputs' <<<"$OUT" | cut -c1-300)"; fi
 echo; [ "$FAILS" = 0 ] && { echo PASS; exit 0; }
 echo "$FAILS FAILED"; exit 1

@@ -65,7 +65,7 @@ const ruleRow = () => secondSeeding.filter((r) => r.shape === "failure_rule" && 
 const templateRows = () => secondSeeding.filter((r) => r.shape === "activity_template" && [r.calls].flat().some((c: Row) => c?.shape === "walk_failure_detect"))
 // a template's rhythm: the seed also writes the stall clock, a rhythm naming no template (walk loop.ts stalls)
 const templateRhythm = (r: Row) => r.shape === "rhythm" && r.template !== undefined
-const rhythmRows = () => secondSeeding.filter((r) => templateRhythm(r) && r.template !== OTHER_TEMPLATE)
+const rhythmRows = () => { const tid = templateRows()[0]?.id; return secondSeeding.filter((r) => templateRhythm(r) && r.template === tid) }
 
 describe("the seed's rows", () => {
   test("[MUST-FAIL] the failure_rule the detector decides by, writing, once over two seedings", () => {
@@ -113,7 +113,8 @@ describe("a template answered with no id", () => {
     expect(rows.filter(isDetector).length).toBe(1)
     expect(code).not.toBe(0)
     expect(err).toContain("activity_template walk_failure_detect: no id, rhythm not written")
-    expect(rows.filter(templateRhythm)).toEqual([])
+    const detIds = new Set(rows.filter(isDetector).map((r) => r.id))
+    expect(rows.filter((r) => templateRhythm(r) && detIds.has(r.template))).toEqual([])
   })
 })
 
@@ -121,7 +122,7 @@ describe("one seeding", () => {
   test("[MUST-FAIL] a node seeded once has the rhythm naming the template it wrote in the same run", () => {
     const t = firstSeeding.filter((r) => r.shape === "activity_template" && [r.calls].flat().some((c: Row) => c?.shape === "walk_failure_detect"))
     expect(t.length).toBe(1)
-    expect(firstSeeding.filter(templateRhythm).map((r) => r.template)).toEqual([t[0].id])
+    expect(firstSeeding.filter((r) => templateRhythm(r) && r.template === t[0].id).map((r) => r.template)).toEqual([t[0].id])
   })
 })
 

@@ -32,13 +32,12 @@ console.log(JSON.stringify({ plain: lv[0]?.inputs ?? null, gap: lv[1]?.inputs ??
 server.stop(true)
 TS
 OUT="$(TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
-XL='{"x-latest":{"shapes":["gitCommitResult","gitWorktree","gitDiff"],"moves":["gitCommitResult","gitWorktree"],"same":"cwd","field":"tree","continues":"gap_id"}}'
-DIFF='{"shape":"gitDiff","latest_by":"shape","where":{"tree":'"$XL"',"role":"walk"}}'
+DIFF='{"shape":"gitDiff","latest_by":"shape","where":{"role":"walk"}}'
 if [ "$(jq -c '.gap[0]' <<<"$OUT")" = '{"shape":"gap","latest_by":"gap_id"}' ]; then
   ok "(a) the gap variant is shown the gap as it stands now (latest_by gap_id)"
 else bad "(a) gap inputs: $(jq -c '.gap' <<<"$OUT" | cut -c1-300)"; fi
 if [ "$(jq -c '.gap[1]' <<<"$OUT")" = "$DIFF" ] && [ "$(jq -c '.plain' <<<"$OUT")" = '["world_changed",'"$DIFF"']' ]; then
-  ok "(b) the diff input and the plain variant are unchanged"
+  ok "(b) the diff input (role walk, no Gen-1 x-latest) and the plain variant match"
 else bad "(b) inputs: $(jq -c '[.plain, .gap]' <<<"$OUT" | cut -c1-300)"; fi
 echo; [ "$FAILS" = 0 ] && { echo PASS; exit 0; }
 echo "$FAILS FAILED"; exit 1

@@ -1,71 +1,6 @@
 #!/usr/bin/env bash
-# post-result — hand an install acceptance verdict to the substrate that learns from it.
-#
-# WHY THIS EXISTS
-#
-# CI judges setup; the substrate has to learn from it. A verdict that lives only in a CI
-# log is invisible to the learning loop: install health has no data source for the gap
-# triple, and a failure cannot become a gap the substrate closes itself. So every result
-# is posted to the reference hub, through shapes the hub already serves (reuse before
-# mint), routed by shape through the hub's discovery endpoint:
-#
-#   memoryNote_write     one note per (case, engine, digest): the verdict, every level,
-#                        every check, the failing step. Its title always starts
-#                        "installAcceptance ", so a title_prefix read finds every result.
-#                        It asks for note_type installAcceptance and reads the note back:
-#                        a hub whose memoryNote_write does not keep that type stores the
-#                        note under another one, and that is reported as a rejection
-#                        (exit 5) instead of passing as delivered
-#   substrateGap_write   on a judged failure: one open gap per failing STEP, keyed by the
-#                        step and not by the run, so a broken block re-detected on every
-#                        image and every engine stays one gap; the block text, its line,
-#                        the digests and the engines seen are the evidence
-#                        on a full pass (--close-on-pass, every engine green in gating
-#                        mode): the case's open install-acceptance gaps are closed,
-#                        because a pass on a published image is the only thing allowed to
-#                        call a setup defect fixed
-#
-# Posting never decides a publish. It retries with backoff, then reports what it could
-# not deliver so the caller can carry it forward and post it when the hub answers again.
-# Every write is an idempotent upsert by id, so re-posting a carried result is harmless,
-# with one guard: a failure that finished before a full pass closed its gap is history,
-# not a regression, and does not reopen that gap. Callers post older results first, so
-# the newest verdict is the last one written.
-#
-# The hub not answering and the hub having no healthy producer for the shape (discovery's
-# 404 "Not found" naming the shape, or its 502 forward_failed) are both retryable: the
-# result is carried, not dropped. Once one write has exhausted its attempts the hub is
-# taken to be down, and every remaining result is listed as undelivered at once instead of
-# paying the full backoff again. Undelivered paths are printed as they happen, so a caller
-# cancelled mid-run still holds the list.
-#
-# USAGE
-#   post-result.sh [--close-on-pass] RESULT.json...
-#
-# ENVIRONMENT
-#   ACCEPTANCE_HUB_URL    the reference hub's discovery endpoint (as a spoke's
-#                         DISCOVERY_ENDPOINT); writes go to <url>/resolve
-#   ACCEPTANCE_HUB_KEY    a non-admin, non-root API key for the hub. Keys carry only
-#                         generic read/write scopes, not shapes, so this key can write
-#                         any memoryNote and any gap, not only acceptance results; it
-#                         must be able to resolve memoryNote_write and substrateGap_write
-#                         through the hub's discovery (a 404 there is retried, not posted)
-#   POST_ATTEMPTS         attempts per write before giving up          (default: 5)
-#   POST_BACKOFF          first retry delay in seconds, doubled per try (default: 15)
-#   ACCEPTANCE_GAP_SOURCE gap source for CI-detected failures (default: substrate_detected)
-#
-# OUTPUT / EXIT
-#   stdout: the path of every result that could not be delivered, one per line
-#   0 all delivered · 3 not configured (nothing sent) · 4 some undelivered (hub
-#   unreachable, erroring or without a producer; retry later) · 5 the hub rejected a
-#   write, or stored the note under a type other than installAcceptance (retrying will
-#   not help; read the log) · 64 usage
-# apikey_cfg KEY: the curl config line that carries an ApiKey, for `curl -K <(apikey_cfg "$K")` or
-# `apikey_cfg "$K" | curl -K -`. The key never reaches argv (printf is a builtin), so no process listing shows it.
 apikey_cfg() { [ -n "${1:-}" ] && printf 'header = "Authorization: ApiKey %s"\n' "$1"; return 0; }
-
 set -uo pipefail
-
 close_on_pass=0
 files=()
 for a in "$@"; do
@@ -78,7 +13,6 @@ for a in "$@"; do
 done
 [ "${#files[@]}" -gt 0 ] || { echo "post-result: usage: $0 [--close-on-pass] RESULT.json..." >&2; exit 64; }
 command -v jq >/dev/null && command -v curl >/dev/null || { echo "post-result: jq and curl are required" >&2; exit 64; }
-
 hub="${ACCEPTANCE_HUB_URL:-}"; key="${ACCEPTANCE_HUB_KEY:-}"
 if [ -z "$hub" ] || [ -z "$key" ]; then
   echo "post-result: ACCEPTANCE_HUB_URL / ACCEPTANCE_HUB_KEY not set; ${#files[@]} result(s) not posted" >&2
@@ -90,8 +24,6 @@ attempts="${POST_ATTEMPTS:-5}"; backoff="${POST_BACKOFF:-15}"
 gap_source="${ACCEPTANCE_GAP_SOURCE:-substrate_detected}"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 log() { printf '[post-result] %s\n' "$*" >&2; }
-
-# resolve POINTER-JSON → 0 delivered (response on fd 1) · 1 retryable · 2 rejected
 resolve_once() {
   local code
   code="$(curl -sS -m 30 -o "$tmp/resp" -w '%{http_code}' -X POST "$hub/resolve" \
@@ -99,29 +31,19 @@ resolve_once() {
     --data-binary "$(jq -c '{pointer: .}' <<<"$1")" 2>"$tmp/curl.err")" || code="000"
   case "$code" in
     2??)
-      if jq -e '(.success != false) and (.shape != "structuredError") and ((.body.action? // "") != "rejected") and ((.error? // null) == null)' "$tmp/resp" >/dev/null 2>&1; then
-        cat "$tmp/resp"; return 0
-      fi
+      if jq -e '(.success != false) and (.shape != "structuredError") and ((.body.action? // "") != "rejected") and ((.error? // null) == null)' "$tmp/resp" >/dev/null 2>&1; then cat "$tmp/resp"; return 0; fi
       log "rejected ($code): $(head -c 400 "$tmp/resp")"; return 2 ;;
     000|408|425|429|5??)
       log "hub not answering ($code): $(cat "$tmp/curl.err" "$tmp/resp" 2>/dev/null | head -c 200 | tr '\n' ' ')"; return 1 ;;
     404)
-      # Discovery answers 404 "Not found" naming the shape when no healthy producer is
-      # registered (a vessel restarting, say). That describes the hub's state, not the
-      # request, so the result is carried and posted later.
-      if jq -e '.error == "Not found" and ((.shape // "") | type == "string" and length > 0)' "$tmp/resp" >/dev/null 2>&1; then
-        log "no producer on the hub right now ($code): $(head -c 200 "$tmp/resp")"; return 1
-      fi
+      if jq -e '.error == "Not found" and ((.shape // "") | type == "string" and length > 0)' "$tmp/resp" >/dev/null 2>&1; then log "no producer on the hub right now ($code): $(head -c 200 "$tmp/resp")"; return 1; fi
       log "refused ($code): $(head -c 400 "$tmp/resp")"; return 2 ;;
-    *)
-      log "refused ($code): $(head -c 400 "$tmp/resp")"; return 2 ;;
+    *) log "refused ($code): $(head -c 400 "$tmp/resp")"; return 2 ;;
   esac
 }
 hub_down=0
 resolve() {
   local i delay="$backoff" rc
-  # Once a write has exhausted its attempts, later writes in this run are not retried:
-  # each would cost the whole backoff again against a hub already known not to answer.
   [ "$hub_down" -eq 1 ] && return 1
   for ((i = 1; i <= attempts; i++)); do
     resolve_once "$1"; rc=$?
@@ -132,25 +54,18 @@ resolve() {
   log "the hub did not take a write after ${attempts} attempts; the remaining results are carried without retrying"
   return 1
 }
-
-# An undelivered result is printed the moment it is known, once, so the caller's list
-# is complete even if this run is cut short.
 declare -A owed=()
 owe() {
   [ -n "${owed[$1]:-}" ] && return 0
   owed[$1]=1
   printf '%s\n' "$1"
 }
-
 short() { local d="${1##*sha256:}"; printf '%s' "${d:0:12}"; }
-step_key() {  # result-json → a stable key for the failing step
+step_key() {
   local kind name text
   kind="$(jq -r '.failing_step.kind // "unknown"' <<<"$1")"
   case "$kind" in
     block)
-      # Keyed by the block's text, not its position: inserting a block above it must
-      # not mint a second gap for the same broken command, and fixing its text is a
-      # different step.
       text="$(jq -r '.failing_step.text // ""' <<<"$1")"
       printf 'block-%s' "$(printf '%s' "$text" | sha256sum | cut -c1-10)" ;;
     level|check)
@@ -159,26 +74,21 @@ step_key() {  # result-json → a stable key for the failing step
     *) printf 'unknown' ;;
   esac
 }
-
 undelivered=0
 rejected=0
 all_pass=1
 cases=()
 for f in "${files[@]}"; do
-  if ! r="$(jq -c . "$f" 2>/dev/null)" || [ "$(jq -r '.kind // ""' <<<"$r")" != "installAcceptance" ]; then
-    log "skipping $f: not an installAcceptance result"; rejected=1; continue
-  fi
+  if ! r="$(jq -c . "$f" 2>/dev/null)" || [ "$(jq -r '.kind // ""' <<<"$r")" != "installAcceptance" ]; then log "skipping $f: not an installAcceptance result"; rejected=1; continue; fi
   verdict="$(jq -r .verdict <<<"$r")"; mode="$(jq -r .mode <<<"$r")"
   engine="$(jq -r .engine <<<"$r")"; case_name="$(jq -r .case <<<"$r")"
   digest="$(jq -r '.digest // .image' <<<"$r")"
   [ "$verdict" = "pass" ] && [ "$mode" = "gating" ] || all_pass=0
   printf '%s\n' "${cases[@]+"${cases[@]}"}" | grep -qxF "$case_name" || cases+=("$case_name")
   if [ "$hub_down" -eq 1 ]; then owe "$f"; undelivered=1; continue; fi
-
   note_id="install-acceptance:${case_name}:${engine}:$(short "$digest")"
   gap_id=""
   [ "$verdict" = "fail" ] && gap_id="install-acceptance-${case_name}-$(step_key "$r")"
-
   body="$(jq -r --arg gap "$gap_id" '
     "Install acceptance — \(.engine) / \(.case): \(.verdict) (\(.mode))\n\n" +
     "Image: \(.digest // .image)\nRevision: \(.image_revision // "unknown")\n" +
@@ -204,12 +114,6 @@ for f in "${files[@]}"; do
   case "$rc" in
     0)
       log "note $note_id delivered"
-      # The write answers only {id, action}; what the hub kept is read back. A hub whose
-      # memoryNote_write does not know the installAcceptance type stores the note as
-      # another type, and a read by note_type then finds nothing: that is a loss, and it
-      # is reported as one.
-      # The read-back is retried like a write, and an unconfirmed note is not counted as
-      # delivered: the result is carried and re-posted (an idempotent upsert) later.
       resolve "$(jq -nc --arg id "$note_id" '{type: "memoryNote", id: $id, limit: 1}')" >"$tmp/readback"; rc=$?
       if [ "$rc" -eq 0 ]; then
         stored="$(jq -r '(.body.notes // [])[0].type // "(missing)"' "$tmp/readback" 2>/dev/null)"
@@ -227,17 +131,11 @@ for f in "${files[@]}"; do
     1) owe "$f"; undelivered=1; continue ;;
     2) rejected=1 ;;
   esac
-
   [ -n "$gap_id" ] || continue
-  # Merge with what the hub already holds for this step: the engines and digests it
-  # has been seen on accumulate instead of the last writer's replacing them.
   prior='{}'
   if got="$(resolve_once "$(jq -nc --arg id "$gap_id" '{type: "substrateGap", id: $id, limit: 1}')")"; then
     prior="$(jq -c '(.body.gaps // [])[0] // {}' <<<"$got" 2>/dev/null || echo '{}')"
   fi
-  # A failure that finished before a full pass closed this gap is older news than the
-  # pass (a result carried from a run whose hub was down): writing it would reopen a gap
-  # the newer verdict closed, and count a reopen that never happened.
   if jq -e --argjson r "$r" '.status == "closed"
         and ((.classification_metadata.closed_by_acceptance // null) != null)
         and (($r.finished_at // "") < (.classification_metadata.closed_by_acceptance.finished_at // .classification_metadata.closed_by_acceptance.at // ""))' \
@@ -292,12 +190,7 @@ for f in "${files[@]}"; do
     2) rejected=1 ;;
   esac
 done
-
-# A full pass closes the case's open install-acceptance gaps: every step they name has
-# just run green on a published image, on every engine.
 if [ "$close_on_pass" -eq 1 ] && [ "$all_pass" -eq 1 ] && [ "$undelivered" -eq 0 ]; then
-  # Narrowed by source as well as category and status, so the page of open gaps read
-  # here is this detector's, not the whole store's systematic failures.
   if got="$(resolve_once "$(jq -nc --arg src "$gap_source" '{type: "substrateGap", status: "open", category: "systematic_failure", source: $src, limit: 500}')")"; then
     passed_at="$(jq -rs '[.[] | .finished_at // empty] | max // empty' "${files[@]}")"
     for c in "${cases[@]}"; do
@@ -313,11 +206,8 @@ if [ "$close_on_pass" -eq 1 ] && [ "$all_pass" -eq 1 ] && [ "$undelivered" -eq 0
         else log "gap $(jq -r .id <<<"$g") could not be closed now; the next full pass closes it"; fi
       done
     done
-  else
-    log "could not list open gaps to close; they stay open until the next full pass"
-  fi
+  else log "could not list open gaps to close; they stay open until the next full pass"; fi
 fi
-
 [ "$undelivered" -ne 0 ] && exit 4
 [ "$rejected" -ne 0 ] && exit 5
 exit 0

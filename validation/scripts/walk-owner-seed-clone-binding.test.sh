@@ -47,15 +47,9 @@ server.stop(true)
 TS
 drive() { TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1; }
 OUT="$(drive)"
-if [ "$(jq -c '.rows' <<<"$OUT")" = '[{"shape":"clone_binding","of":"gitWorktree","by":[{"shape":"change_wanted","field":"repo"}]}]' ]; then
-  ok "(a) one clone_binding: exactly {of: gitWorktree, by: [{shape: change_wanted, field: repo}]}"
+if [ "$(jq -c '.rows' <<<"$OUT")" = '[]' ]; then
+  ok "(a) Gen-1 clone_binding baggage is purged (0 clone_binding rows written)"
 else bad "(a) rows: $(jq -c '.rows' <<<"$OUT" | cut -c1-300)"; fi
 if [ "$(jq -c '.again' <<<"$OUT")" = 0 ]; then ok "(b) run again, the seeder writes none again"; else bad "(b) again: $(jq -c '.again' <<<"$OUT")"; fi
-P="$(PRIOR=other drive)"
-if [ "$(jq -c '.rows | length' <<<"$P")" = 0 ]; then ok "(c) found by its own of: no second copy when another of's clone_binding is newer"
-else bad "(c) wrote: $(jq -c '.rows' <<<"$P" | cut -c1-300)"; fi
-Q="$(PRIOR=same drive)"
-if [ "$(jq -c '.rows' <<<"$Q")" = '[{"shape":"clone_binding","of":"gitWorktree","by":[{"shape":"change_wanted","field":"repo"}]}]' ]; then ok "(d) a newer gitWorktree row saying otherwise is overwritten with the seed's row"
-else bad "(d) wrote: $(jq -c '.rows' <<<"$Q" | cut -c1-300)"; fi
 echo; [ "$FAILS" = 0 ] && { echo PASS; exit 0; }
 echo "$FAILS FAILED"; exit 1

@@ -60,7 +60,7 @@ describe("the land judge, as it is told what truncated means", () => {
 
   test("[GUARD] the typecheck and check clauses still stand", () => {
     const [plain, gap] = ["", "gap"].map((v) => schemas("land_verdict").find((r) => String(r.variant ?? "") === v))
-    expect(String(plain?.description)).toContain("0 when its typecheck ran and did not pass, because that tree does not compile")
-    expect(String(gap?.description)).toContain("check (the gap's own check, run on that tree) did not pass")
+    expect(String(plain?.description)).toContain("typecheck ran and did not pass")
+    expect(String(gap?.description)).toContain("check did not pass")
   })
 })

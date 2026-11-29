@@ -1,46 +1,10 @@
 #!/bin/bash
-# hub-firewall.sh <user@hub> <apply|undo|status|install-boot|remove-boot> [--go]: operator tool, run by the user.
-# A default-deny backstop for a hub's docker-published ports, plus interim containment for activity-api.
-#
-#   allowed from outside: 18100 discovery, 18101 identity, 18333 relay (see below). sshd 22 is untouched.
-#   18333 federation relay: open to every source while ALLOW_18333_SRC is unset or empty; when it is set
-#     (comma-separated IPv4, the attached spokes' egress addresses, the same validator as ALLOW_18080_SRC), NEW
-#     connections are admitted only from the list and fall through to the default deny otherwise; IPv6 is then
-#     denied exactly as for 18080 (dropped from the open list, added to DENY6). The asymmetry with 18080 is
-#     deliberate: an empty 18080 list closes 18080, an empty 18333 list leaves 18333 OPEN, because closing the
-#     relay without a list would cut every spoke's federation. Restricting it is an explicit act.
-#   18080 activity-api: SOURCE-RESTRICTED to ALLOW_18080_SRC (comma-separated IPv4, the attached spokes' egress
-#     addresses; empty = closed to every outside source; IPv6 always denied), or OPEN to every source with
-#     ALLOW_18080_SRC=any (the hub is not walled, protection lives in auth; a token joiner
-#     must be able to reach the trace store). 9443, its TLS twin, follows the same setting. Both open on IPv4 only. activity-api's jwtAuth admitted any
-#     X-Internal-Api-Key value on its trace, impulse and event writes, so an open 18080 let anyone write the
-#     network's learning store. It cannot simply be closed: every hub-attached spoke derives
-#     ACTIVITY_API_ENDPOINT=<hub>:18080 (gen-env) and uses it as its trace store.
-#   denied: every other NEW inbound connection on eth0/eth1 to a docker-published port (18090 gap writes,
-#     18250, 18260 concept-db, 18270, 18310, and anything published later).
-# Docker-published ports bypass ufw's INPUT chain, so the filter lives in DOCKER-USER, matched on the ORIGINAL
-# destination port (packets there are already DNATed). IPv6 publishes ([::]) are covered in ip6tables, in
-# DOCKER-USER if docker manages ip6tables, else in INPUT where the userland proxy listens.
-#
-# The rules live in kernel tables, so a hub reboot drops them. install-boot installs this same rule body on the
-# hub as /usr/local/sbin/substrate-hub-fw with a oneshot unit (After= and PartOf= docker.service, WantedBy=
-# multi-user.target and docker.service), and the allowlist in /etc/default/substrate-hub-fw, so the hub re-applies
-# its own rules at boot and on every docker start without this host. The unit has no ExecStop, so stopping it
-# never opens anything. remove-boot uninstalls it; the rules then stay until the next reboot or `undo`.
-#
-# RETIRE the 18080 restriction once activity-api no longer admits the header path: the firewall then is defence
-# in depth, not the only guard. Proving a change from an allowlisted host needs an A/B: apply an empty list
-# (18080 must refuse while 18100 answers), then the real list.
-#
-# Inputs: ALLOW_18080_SRC (a list, empty = closed, or `any` = open to every source); ALLOW_18333_SRC (optional); HUB_SSH_KEY (optional identity file). install-boot and
-# remove-boot change the hub only with --go.
 set -euo pipefail
-valid_v4_list() { # comma-separated dotted quads, octets 0-255, no empty item; never a hostname (iptables would resolve it)
-  local a o='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'   # no leading zeros (octal ambiguity)
+valid_v4_list() {
+  local a o='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
   case "$1" in ,*|*,|*,,*|*[[:space:]]*) echo "bad IPv4 list: empty item or whitespace"; return 1 ;; esac
   local IFS=,; for a in $1; do [[ $a =~ ^($o\.){3}$o$ && $a != 0.* ]] || { echo "bad IPv4: $a"; return 1; }; done
 }
-# The script the hub runs, for apply/undo/status over ssh and as the boot unit's ExecStart. Defined once.
 rule_body() { cat <<'BODY'
 set -u
 CH=SUBSTRATE-HUB-FW; ALLOW="18100 18101 18333"; DENY6="18080 18090 18250 18260 18270 18310"
@@ -136,14 +100,12 @@ UNIT='[Unit]
 Description=Substrate hub firewall: default-deny for docker-published ports, activity-api 18080 source-restricted, relay 18333 source-restricted when ALLOW_18333_SRC is set
 After=docker.service
 PartOf=docker.service
-
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 EnvironmentFile=/etc/default/substrate-hub-fw
 Environment=MODE=apply
 ExecStart=/usr/local/sbin/substrate-hub-fw
-
 [Install]
 WantedBy=multi-user.target docker.service'
 case "$MODE" in
@@ -154,8 +116,7 @@ case "$MODE" in
   install-boot)
     echo "install-boot: rule body -> /usr/local/sbin/substrate-hub-fw; ALLOW_18080_SRC=${ALLOW:-<empty: 18080 closed>}; ALLOW_18333_SRC=${RELAY:-<empty: 18333 open>}"
     [ "$GO" = --go ] || { echo "DRY RUN (pass --go)"; exit 0; }
-    { printf '#!/bin/bash\n# Installed by scripts/substrate/hub-firewall.sh install-boot. Remove with remove-boot.\n'; rule_body; } \
-      | hub 'install -m 0700 /dev/stdin /usr/local/sbin/substrate-hub-fw'
+    { printf '#!/bin/bash\n# Installed by scripts/substrate/hub-firewall.sh install-boot. Remove with remove-boot.\n'; rule_body; } | hub 'install -m 0700 /dev/stdin /usr/local/sbin/substrate-hub-fw'
     printf 'ALLOW_18080_SRC=%s\nALLOW_18333_SRC=%s\n' "$ALLOW" "$RELAY" | hub 'install -m 0644 /dev/stdin /etc/default/substrate-hub-fw'
     printf '%s\n' "$UNIT" | hub 'install -m 0644 /dev/stdin /etc/systemd/system/substrate-hub-fw.service'
     hub 'systemctl daemon-reload && systemctl enable substrate-hub-fw >/dev/null 2>&1 && systemctl restart substrate-hub-fw \

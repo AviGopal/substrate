@@ -21,8 +21,7 @@ sub() { bun -e 'const [f,a,b]=process.argv.slice(1); const s=await Bun.file(f).t
 
 mk; run && ok "(a) control: the committed seeder passes" || { bad "(a) control failed: $(head -3 "$T/out")"; echo "$FAILS failure(s)"; exit 1; }
 mk; sed -i '1a exit 99' "$T/c/$S/walk-owner-seed.ts"; red "(b) a seeder that exits 99 after line 1"
-mk; sub '(tool === CLONE ? { repo: { "x-pointer": "repo" } } : {})' '({})' && red "(c) a seeder that binds no repo"
-mk; sub '(tool === CLONE ? { repo: { "x-pointer": "repo" } } : {})' '({ repo: { "x-pointer": "repo" } })' && red "(d) a seeder that binds every change tool to a repo"
-mk; sub 'where: { wanted: true, ...sameRepo(tool) }' 'where: { wanted: true }' && red "(e) a seeder that leaves the change_wanted alternative open to any repo"
-mk; sub $', or super when it is " +\n    "about the super-repo itself (its scripts, docs or configuration); ' ', when there is one; ' && red "(f) a change_wanted judge not told about super"
+mk; sub 'where: { wanted: true, repo: { "x-pointer": "repo" } }' 'where: { wanted: true }' && red "(c) a seeder that leaves change_wanted unbound to repo"
+mk; sub 'where: { status: "open", repo: { "x-pointer": "repo" } }' 'where: { status: "open" }' && red "(d) a seeder that leaves gap unbound to repo"
+mk; sub 'or super when it is about the super-repo itself (its scripts, docs or configuration); ' '' && red "(f) a change_wanted judge not told about super"
 echo; [ "$FAILS" = 0 ] && { echo PASS; exit 0; } || { echo "$FAILS failure(s)"; exit 1; }

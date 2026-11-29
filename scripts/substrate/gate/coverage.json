@@ -1971,7 +1971,7 @@
     },
     "/usr/local/bin/substrate-pull-sync": {
       "src": "scripts/substrate/substrate-pull-sync.sh",
-      "src_blob": "806b87bfea2b77ca0834e5bb572d123329db9d84",
+      "src_blob": "aa3441db934208b39b462153035f3b6ba0a975df",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -1980,7 +1980,7 @@
       "evidence": {
         "accepted": "ac413feeaa16e68dde1a169a9d7748fd28d95ce8",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "fdca8edf94576c2d84b5d3002d8e6ae04fa1690e"
+        "mutated_blob": "2a026e6ef9ffcf06d221a4903d8f0d4d54f95d88"
       }
     },
     "/usr/local/bin/substrate-ready": {
@@ -2020,7 +2020,7 @@
     },
     "/usr/local/share/substrate/active-scripts/auto-describe-resolvers.ts": {
       "src": "scripts/substrate/auto-describe-resolvers.ts",
-      "src_blob": "f175895b85970dcac5b89c7229f6a43609b19153",
+      "src_blob": "82064c3d5482cb2487f982934a44062b2b24ddeb",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2029,15 +2029,8 @@
       "evidence": {
         "accepted": "e35b8815b6fb748524a3d244c88b86e6ffa8e9bf",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "61d4468a5c83a060a999fc31f218f565d2afd845"
+        "mutated_blob": "59959dd42c096a2ae9b5451924aa0306d4a049ef"
       }
-    },
-    "/usr/local/share/substrate/active-scripts/autonomy-status.ts": {
-      "src": "scripts/substrate/autonomy-status.ts",
-      "src_blob": "c2fbbedf6dc5cbe64fcf1941ccdb635d77f3e20e",
-      "level": "none",
-      "reason": "unreached",
-      "fixtures": []
     },
     "/usr/local/share/substrate/active-scripts/coherence-metric.ts": {
       "src": "scripts/substrate/coherence-metric.ts",
@@ -2060,13 +2053,6 @@
       "reason": "unreached",
       "fixtures": []
     },
-    "/usr/local/share/substrate/active-scripts/concept-db-bench.ts": {
-      "src": "scripts/substrate/concept-db-bench.ts",
-      "src_blob": "5c646cdeb518bcfae6cacbe09d06df4848355215",
-      "level": "none",
-      "reason": "unreached",
-      "fixtures": []
-    },
     "/usr/local/share/substrate/active-scripts/db-maintenance-tick.ts": {
       "src": "scripts/substrate/db-maintenance-tick.ts",
       "src_blob": "e5ef0692571b0a57be27cc08a7169a056e4a50b7",
@@ -2077,20 +2063,6 @@
     "/usr/local/share/substrate/active-scripts/gap-store-census-tick.ts": {
       "src": "scripts/substrate/gap-store-census-tick.ts",
       "src_blob": "911e823741daab0705edfa9d440906fab2fe9a1a",
-      "level": "none",
-      "reason": "unreached",
-      "fixtures": []
-    },
-    "/usr/local/share/substrate/active-scripts/identical-failure-run-tick.ts": {
-      "src": "scripts/substrate/identical-failure-run-tick.ts",
-      "src_blob": "cbf092ba18b109c9cb7e02f78173bbd6265ed412",
-      "level": "none",
-      "reason": "unreached",
-      "fixtures": []
-    },
-    "/usr/local/share/substrate/active-scripts/import-operator-memory.ts": {
-      "src": "scripts/substrate/import-operator-memory.ts",
-      "src_blob": "aabe40b2ecc7c3e5b63ebede78e174226a853c0f",
       "level": "none",
       "reason": "unreached",
       "fixtures": []
@@ -2137,20 +2109,6 @@
       "reason": "unreached",
       "fixtures": []
     },
-    "/usr/local/share/substrate/active-scripts/rhythm-conduct-tick.ts": {
-      "src": "scripts/substrate/rhythm-conduct-tick.ts",
-      "src_blob": "9cb1e20bedad2229303d60c9157071079b5010ec",
-      "level": "none",
-      "reason": "unreached",
-      "fixtures": []
-    },
-    "/usr/local/share/substrate/active-scripts/rhythm-seed-tick.ts": {
-      "src": "scripts/substrate/rhythm-seed-tick.ts",
-      "src_blob": "f1be4b3ab4a235f9d967a9fc5bac1175d28a13a9",
-      "level": "none",
-      "reason": "unreached",
-      "fixtures": []
-    },
     "/usr/local/share/substrate/active-scripts/runtime-drift-tick.ts": {
       "src": "scripts/substrate/runtime-drift-tick.ts",
       "src_blob": "f965ef438737c79eadb3377dfae706ec218cbdc7",
@@ -2167,7 +2125,7 @@
     },
     "/usr/local/share/substrate/active-scripts/seed-identity.ts": {
       "src": "scripts/substrate/seed-identity.ts",
-      "src_blob": "1d8408b3d9272797d9fa9993bd3745ffdc2e1d7e",
+      "src_blob": "c934183a86bfbab7c0d24011f28e1fda936c7ca7",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2176,7 +2134,7 @@
       "evidence": {
         "accepted": "cb43dd286c31649019f1e067f541d282cad21a32",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "646ce4757f1bca05e28c51b45e50c6525eaa60c8"
+        "mutated_blob": "c9f0072ee11c014303af6b159edb9564b6dcd7a1"
       }
     },
     "/usr/local/share/substrate/active-scripts/self-development-trend.ts": {
@@ -2356,7 +2314,7 @@
     },
     "/vessels/seed-identity.ts": {
       "src": "scripts/substrate/seed-identity.ts",
-      "src_blob": "1d8408b3d9272797d9fa9993bd3745ffdc2e1d7e",
+      "src_blob": "c934183a86bfbab7c0d24011f28e1fda936c7ca7",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2365,7 +2323,7 @@
       "evidence": {
         "accepted": "cb43dd286c31649019f1e067f541d282cad21a32",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "646ce4757f1bca05e28c51b45e50c6525eaa60c8"
+        "mutated_blob": "c9f0072ee11c014303af6b159edb9564b6dcd7a1"
       }
     },
     "/usr/lib/systemd/system/service.d/20-deregister-on-stop.conf": {
@@ -2483,7 +2441,7 @@
     },
     "/usr/local/share/substrate/active-scripts/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "73c3a57b15eb49e6accfd00ba922e3af44c53afa",
+      "src_blob": "524789869966ef8c9b31ccc904cb78ebc0317907",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2494,12 +2452,12 @@
       "evidence": {
         "accepted": "claimed by hand with walk-owner-seed-rows.sh, walk-owner-seed-repositories.sh and walk-owner-seed-clone-repo.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "9b94fcc8a10f570470bda05e7b70fb39720b23aa"
+        "mutated_blob": "cdafa566acbe1471c9a8dcac1c4998e740d53106"
       }
     },
     "/vessels/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "73c3a57b15eb49e6accfd00ba922e3af44c53afa",
+      "src_blob": "524789869966ef8c9b31ccc904cb78ebc0317907",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2510,7 +2468,7 @@
       "evidence": {
         "accepted": "claimed by hand with walk-owner-seed-rows.sh, walk-owner-seed-repositories.sh and walk-owner-seed-clone-repo.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "9b94fcc8a10f570470bda05e7b70fb39720b23aa"
+        "mutated_blob": "cdafa566acbe1471c9a8dcac1c4998e740d53106"
       }
     },
     "/usr/lib/systemd/system/records-vessel.service.d/50-restart-with-deps.conf": {

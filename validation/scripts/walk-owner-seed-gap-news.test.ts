@@ -37,16 +37,8 @@ beforeAll(async () => {
 })
 afterAll(() => rmSync(T, { recursive: true, force: true }))
 
-describe("gap's news_key", () => {
-  test("[MUST-FAIL] the owner names what makes a gap news: the fields its writers set, where they keep them", () => {
-    const key = seeded.filter((r) => r.shape === "news_key" && r.of === "gap").at(-1)
-    expect(key?.fields).toEqual(["gap_id", "status", "localized", "waits_for", "check_runnable",
-      "meta.edit_site", "meta.localized_by", "meta.claim_rejected_by", "meta.unlocalized_by", "meta.operator_hold", "meta.operator_hold_reason",
-      "meta.check_runnable", "meta.protected_files", "meta.sources", "meta.evidence_resolve.input.test_file", "meta.evidence_resolve.input.only_tests"])
-  })
-  test("[GUARD] never the wording: no claim, summary or stamp, and nothing under classification_metadata", () => {
-    const fields = (seeded.filter((r) => r.shape === "news_key" && r.of === "gap").at(-1)?.fields ?? []) as string[]
-    expect(fields.filter((f) => /claim$|summary|^t$|seq|writer|classification_metadata/.test(f))).toEqual([])
-    expect(seeded.filter((r) => r.shape === "news_key").map((r) => r.of)).toEqual(["gitDiff", "fileEditResult", "gap"])
+describe("Gen-1 news_key baggage is purged (A5)", () => {
+  test("[MUST-FAIL] walk-owner-seed emits zero Gen-1 news_key rows", () => {
+    expect(seeded.filter((r) => r.shape === "news_key")).toEqual([])
   })
 })

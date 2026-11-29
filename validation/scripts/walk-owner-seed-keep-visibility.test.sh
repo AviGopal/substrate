@@ -54,24 +54,17 @@ const leg = (ok: boolean, what: string) => { console.log(`${ok ? "ok  " : "FAIL"
 const latest = (t: string, variant = "") => rows.filter((r) => r.shape === "shape_schema" && r.target === t && (r.variant ?? "") === variant).at(-1);
 const entries = (r: Row | undefined): Row[] => [r?.context ?? []].flat().filter((e: unknown) => typeof e === "object" && e !== null) as Row[];
 leg(code === 0, "the seeder ran");
-const actsEntries = ["answer", "request"].flatMap((t) => entries(latest(t)).filter((e) => e.shape === "request_acts").map((e) => [t, e] as const))
-  .concat(entries(latest("request", "gap")).filter((e) => e.shape === "request_acts").map((e) => ["request/gap", e] as const));
-leg(actsEntries.length >= 3 && actsEntries.every(([, e]) => e.keep === true && typeof e.latest_by === "string"),
-  `(a) every request_acts keep entry takes only the newest row (${actsEntries.map(([t, e]) => `${t}:${String(e.latest_by)}`).join(", ")})`);
+const actsEntries = rows.filter((r) => r.shape === "shape_schema").flatMap((r) => entries(r).filter((e) => e.shape === "request_acts"));
+leg(actsEntries.length === 0, "(a) Gen-1 request_acts is removed from all schema context lists");
 const commit = (t: string, v = "") => entries(latest(t, v)).find((e) => e.shape === "gitCommitResult");
-// The grader's request_acts entry stays every row (the USER: "Split it out; make lossless first").
-const graderActs = entries(latest("outcome")).filter((e) => e.shape === "request_acts");
-leg(graderActs.length === 1 && graderActs[0].keep === true && graderActs[0].latest_by === undefined,
-  "(a2) the outcome grader still sees every request_acts row (no latest_by) until a newest row is shown to lose nothing");
 leg(commit("request")?.keep === true && typeof commit("request")?.latest_by === "string" && commit("request", "gap")?.keep === true,
   "(b) the request schema (and its gap variant) keeps its newest commit");
 const file = entries(latest("answer")).find((e) => e.shape === "fileContent");
 leg(file?.whole === true && file?.latest_by === "path" && file?.covers?.shape === "hop" && file?.covers?.on === "call_id",
   "(c) the answer schema shows a file read whole, newest per path, in place of its cut hop");
 const tmpl = latest("activity_template");
-leg(String(tmpl?.description ?? "").includes("{{ sig.in[0].cwd }}") && String(tmpl?.description ?? "").includes("[\"gitWorktree\"]")
-  && String(tmpl?.description ?? "").includes("{{ calls.0.output.cwd }}"),
-  "(d) the template writer is taught both placeholder forms, so per-request values are bound, not copied");
+leg(JSON.stringify(tmpl?.inputs) === JSON.stringify([{ shape: "owner_template_seed" }]),
+  "(d) activity_template is a minimal unoffered stub (deterministic trace_compile replaces LLM drafting)");
 process.exit(failed === 0 ? 0 : 1);
 TS
 cd "$W" && "$BUN" drive.ts

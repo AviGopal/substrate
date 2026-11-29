@@ -17,35 +17,26 @@ Learning dynamics: [`docs/architecture/SUBSTRATE_AS_DYNAMICS.md`](docs/architect
 ## What this system is
 
 A **substrate** is one full deployment of a vessel fleet that develops itself.
-Its ontology, in five sentences:
+Its ontology rests on **four primitives** (**Impulse**, **Pointer/Shape**, **Resolver**, **Vessel**) and five architectural mechanisms (**A1–A5**):
 
-- **Impulses** are data in any form, carried as lazy pointers with metadata.
-  The metadata names a **shape** — a routing-and-reasoning key, not a schema.
-- **Activities** are constrained state transitions: they declare which shapes they
-  consume and produce, and dispatch tasks to **resolvers** (deterministic, pattern,
-  or LLM — the LLM is one resolver among many, never the controller).
-- **Vessels** bundle activities and resolvers where their data lives, and advertise
-  their shapes through a discovery registry — the only fixed point; all routing is
-  dynamic.
-- **Every execution is traced**, and the traces are the learning substrate:
-  Thompson sampling grades activity selection, relevance scores grade impulses,
-  and the ribosome extracts successful executions into reusable templates.
-- **Goal execution is a walk**: backward-chaining over the shape graph from the
-  goal's target shapes, choosing producers by learned posterior, binding data
-  flow shape-to-shape, and judging afterward whether the goal was actually
-  **reached** — not merely whether the process exited cleanly.
+- **Impulse**: an immutable event carrying a lazy **Pointer/Shape** payload.
+- **Pointer/Shape**: a lazy reference plus a **shape** name (a routing-and-reasoning key). Shapes flow across vessels so raw payloads stay where their data lives rather than passing through prompts.
+- **Resolver**: a deterministic, pattern, or LLM capability that consumes and produces shapes. The LLM is one resolver among many — never a hardcoded black-box controller.
+- **Vessel**: bundles resolvers where their data lives and advertises their shapes through a discovery registry — the only fixed point; all routing is dynamic.
+- **A1–A5 Execution & Learning Loop**:
+  - **A1 (Dynamic Shape Walk)**: `walk-vessel` walks backward/forward over advertised shapes via discovery, binding data shape-to-shape and judging reach honestly.
+  - **A2 (Shaped Posteriors & Credits)**: every execution is traced; Thompson posteriors and owner `credits` (with surprise/durability gating) grade selection over real outcomes.
+  - **A3 (Deterministic Trace Compilation)**: `trace_compile` extracts repeated reached traces into reusable `activity_template` rows (offered once earned), and `posterior_drift_check` detects drift — templates are compiled from evidence, never hand-guessed by an LLM.
+  - **A4 (Ephemeral Floor)**: when no learned template matches, the walk emits an ephemeral 1–6 step `request` plan (`calls` of `{ shape, pointer }` chosen from advertised `shapeDescriptions` / `shape_inputs`), matching a conventional agent while tracing every step.
+  - **A5 (Minimal Owner Seed)**: `walk-owner-seed.ts` seeds only minimal structural rows (`prior`, `channel`, `arm`, `failure_rule`, `stall_rule`, `credits`, core `shape_schema` definitions, and standing maintenance rhythms) — without hand-coded tool `requires` chains or bespoke workflow DSL rules.
 
 **What it is for, in one line.** The system factorizes the environment into
 observable shapes, learns to produce the shapes necessary for reach, and chooses
-what to do next based on the shapes. **Continuity** is the shape outputs of an
-activity being consumed by another activity, whose outputs another activity uses.
-Reach ends a walk, not the chain: goal-host stops when it judges a goal reached,
-but learning composes, so the reached path becomes an activity in its own right,
-reused wherever another goal's path passes through the same point. Every choice
-is a measured state transition, and everything needed to make it is already
-built.
-A break anywhere in that chain is recovered by the system itself within seconds,
-not minutes, hours or days.
+what to do next based on the shapes. **Continuity** is the shape outputs of one
+step being consumed by the next, with reached traces compiled into reusable
+`activity_template` pathways wherever another goal passes through the same
+shapes. Every choice is a measured state transition, and a break anywhere in
+that chain is recovered by the system itself within seconds.
 
 The system develops itself: it authors its own code changes, verifies them, lands
 its own commits, detects its own gaps, and fills idle capacity with condition-driven
@@ -55,26 +46,23 @@ work. Your role is defined relative to that (see "The operator role").
 
 This is the contract every piece of work is measured against.
 
-**Floor — parity with a conventional agent.** Given any arbitrary task, the
-substrate must at worst match what a ReAct-style agent (reason → act → observe,
-looped) would do: use the activity and walk machinery to map a direction along
-shapes toward the goal, resolving each step with the tools and resolvers it has.
-No goal should be structurally out of reach just because no learned pathway
-exists yet — the walk with tool-enabled fallback *is* the ReAct loop, with the
-difference that every step lands in a trace.
+**Floor — Ephemeral Floor (A4), parity with a conventional agent.** Given any
+arbitrary task, the substrate must at worst match what a ReAct-style agent
+(reason → act → observe, looped) would do: emit a short ephemeral `request`
+plan (1–6 `{ shape, pointer }` calls) over advertised resolvers and iterate on
+the observed outputs. No goal should be structurally out of reach just because
+no learned pathway exists yet — and every ephemeral step lands in a durable
+trace.
 
-**Ceiling — the learned pathway.** A task the system has done before should run
-over the pathway it learned: the walk finds an existing composition whose shape
-signature covers the goal and executes it directly — cheaper, faster, and more
-reliable than re-deriving, because the posterior on that pathway is earned.
+**Ceiling — Compiled Pathway (A3).** A task the system has solved before runs
+over a compiled `activity_template` whose shape signature covers the goal:
+cheaper, faster, and more reliable than re-deriving, because its posterior is
+earned from prior reached executions.
 
-**The middle — first/last-mile adaptation.** A task *similar* to a learned one
-should reuse the existing pathway and walk only the difference: adapt the entry
-(bind different inputs into the same body — the first mile) or the exit (carry
-the same body's outputs to a different target shape — the last mile), rather than
-either rejecting the pathway for not matching exactly or re-deriving it from
-nothing. Pathway reuse with marginal walking is the mechanism by which learning
-compounds; full re-derivation on every near-miss means nothing was learned.
+**The middle — first/last-mile adaptation.** A task *similar* to a compiled
+pathway reuses the existing body and walks only the difference: adapting the
+entry (first mile) or exit (last mile) via ephemeral steps rather than rejecting
+the pathway or re-deriving from scratch.
 
 **Reach is mechanism correctness, not a metric.** Any arbitrary goal walk should
 reach with high probability (~90%) *regardless of priors* — reach failures are
@@ -112,11 +100,10 @@ in front of them depends on how it registered the MCP server.
 
 **Flows that follow from this:**
 
-- **Code changes are goals.** A goal whose lead sentence names a real
-  `repos/<vessel>/src/…` file routes through the edit-intent path to
-  `feature_compose`, which drafts, typecheck-verifies, and lands a traced commit.
-  Name the file, describe the change. One file per goal — multi-file asks drop
-  parts silently.
+- **Code changes are goals.** A goal naming a `repos/<vessel>/src/…` file runs
+  through the `walk-vessel` goal walk, which reads, edits, tests, and lands a
+  traced commit via `git_land`. Name the file and describe the change clearly;
+  keep one cohesive change per goal.
 - **`reached`, not `status`.** `status` is only the template exit status. Hollow
   completion (`completed` + `reached:false`) and satisfier reaches (`failed` +
   `reached:true`) are both common. When stakes are high, read the actual diff or
@@ -345,11 +332,11 @@ confirming dispatch whose trace you inspect.
   untracked worktree copy of a file reads as a caller of itself.
   **The bootstrap tier is the stated exception**, not a silent carve-out: the
   Makefile, `entrypoint.sh`, `gen-env.sh`, unit rendering, secrets and readiness
-  helpers, and the seeders — `bootstrap-seeder.ts` most of all, since it mints
-  the first activity templates — run before any substrate exists to host a
-  validating activity. Nothing there can be gated without circularity. The two
-  liveness watchdogs are exempt for the same reason: a check cannot be scheduled
-  by the mechanism it exists to recover.
+  helpers, and the seeders — `walk-owner-seed.ts` most of all, since it seeds
+  the minimal A5 structural priors and standing operational rhythms — run before
+  any substrate exists to host a validating activity. Nothing there can be gated
+  without circularity. The two liveness watchdogs are exempt for the same
+  reason: a check cannot be scheduled by the mechanism it exists to recover.
 
 ## Alignment checklist
 

@@ -1,39 +1,5 @@
 #!/usr/bin/env bash
-# extract-install-fences — pull the executable install sequence out of the install page.
-#
-# THE FENCE CONVENTION
-#
-# README § Installation is the only document that carries setup commands, and the
-# acceptance run executes them verbatim. A command block is part of that sequence when
-# its opening fence's info string starts with a shell language and names `install`:
-#
-#     ```bash install              runs in every acceptance case
-#     ```bash install:spoke        runs only in the `spoke` case
-#     ```bash install:hub,spoke    runs in the `hub` and `spoke` cases
-#
-# Any other block (an unmarked ```bash, a ```text transcript, a block quoted inside a
-# `>` callout) is prose: it is shown to the reader and never executed. The marker is an
-# extra info-string word, so every Markdown renderer still highlights the block as bash.
-# The block's content is emitted byte for byte; this script never rewrites a command.
-#
-# WHY IT FAILS CLOSED
-#
-# A page with no marked blocks, a case with no blocks, or a marked block that never
-# closes is an error, not an empty success. An acceptance run that executes nothing
-# would otherwise report every level it could not reach as the page's fault while the
-# page itself went untested — a silent skip reads as a pass.
-#
-# USAGE
-#   extract-install-fences.sh [--case NAME] [--out DIR] FILE
-#
-#   Prints one index line per selected block, in document order:
-#       <n>\t<line of the opening fence>\t<cases or *>\t<path or ->
-#   With --out, also writes each block to DIR/<nn>.sh and the index to DIR/index.tsv.
-#
-# EXIT
-#   0 at least one block selected · 2 none selected · 3 unclosed marked block · 64 usage
 set -euo pipefail
-
 case_name=""
 out_dir=""
 file=""
@@ -48,16 +14,8 @@ while [ $# -gt 0 ]; do
     *) file="$1"; shift ;;
   esac
 done
-if [ -z "$file" ] || [ ! -r "$file" ]; then
-  echo "extract-install-fences: usage: $0 [--case NAME] [--out DIR] FILE (got '${file}')" >&2
-  exit 64
-fi
-if [ -n "$out_dir" ]; then
-  mkdir -p "$out_dir"
-  # A stale block from an earlier extraction must not be executed as part of this one.
-  rm -f "$out_dir"/[0-9]*.sh "$out_dir/index.tsv"
-fi
-
+if [ -z "$file" ] || [ ! -r "$file" ]; then echo "extract-install-fences: usage: $0 [--case NAME] [--out DIR] FILE (got '${file}')" >&2; exit 64; fi
+if [ -n "$out_dir" ]; then mkdir -p "$out_dir"; rm -f "$out_dir"/[0-9]*.sh "$out_dir/index.tsv"; fi
 set +e
 awk -v want_case="$case_name" -v out_dir="$out_dir" -v src="$file" '
   function reset() { in_fence = 0; selected = 0; body_n = 0 }

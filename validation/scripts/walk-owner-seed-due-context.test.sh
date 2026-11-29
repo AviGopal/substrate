@@ -35,9 +35,9 @@ console.log(JSON.stringify({ ctx: due?.context ?? null, reads: due?.reads ?? nul
 server.stop(true)
 TS
 OUT="$(TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
-WANT_CTX='[{"shape":"outcome","latest_by":"role","keep":true},{"shape":"answer","latest_by":"shape","keep":true},{"shape":"request_acts","latest_by":"shape","keep":true},{"shape":"failure","where":{"kind":"skip"},"latest_by":"request_ref"},{"shape":"hop","where":{"phase":"ended","kind":["call","run"]},"join":{"on":"call_id","take":["pointer_type"]}}]'
+WANT_CTX='[{"shape":"outcome","latest_by":"role","keep":true},{"shape":"answer","latest_by":"shape","keep":true},{"shape":"failure","where":{"kind":"skip"},"latest_by":"request_ref"},{"shape":"hop","where":{"phase":"ended","kind":["call","run"]},"join":{"on":"call_id","take":["pointer_type"]}}]'
 WANT_READS='[{"type":"record_read","shape":"outcome","where":{"role":"person"}},{"type":"record_lapsed","deadline_shape":"due","answer_shape":"answer","asks":{"x-inputs":true}}]'
-if [ "$(jq -c '.ctx' <<<"$OUT")" = "$WANT_CTX" ]; then ok "(a) the due producer is shown its request's answer, grade, acts, skips and ended steps"
+if [ "$(jq -c '.ctx' <<<"$OUT")" = "$WANT_CTX" ]; then ok "(a) the due producer is shown its request's answer, grade, skips and ended steps (no Gen-1 request_acts)"
 else bad "(a) due context: $(jq -c '.ctx' <<<"$OUT" | cut -c1-300)"; fi
 if [ "$(jq -c '.reads' <<<"$OUT")" = "$WANT_READS" ]; then ok "(b) it reads people's grades and the request's own missed deadlines"
 else bad "(b) due reads: $(jq -c '.reads' <<<"$OUT" | cut -c1-300)"; fi

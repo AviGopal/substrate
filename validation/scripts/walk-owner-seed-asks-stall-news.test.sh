@@ -72,23 +72,15 @@ if [ "$(jq -c '.reqInputs' <<<"$OUT")" = '[{"shape":"world_changed","ask":true}]
   ok "(a) the request schema declares world_changed the ask, and no other schema declares one"
 else bad "(a) $(jq -c '[.reqInputs, .asks]' <<<"$OUT" | cut -c1-300)"; fi
 if [ "$(jq -c '.stall' <<<"$OUT")" = '[[240,3]]' ]; then ok "(b) one stall_rule, after_rows 240, ends_after 3"; else bad "(b) stall: $(jq -c '.stall' <<<"$OUT")"; fi
-if [ "$(jq -c '[.news[] | select(.[0] == "gitDiff")]' <<<"$OUT")" = '[["gitDiff",["tree","check.ran","check.passed","typecheck.ran","typecheck.passed","uncommitted"]]]' ]; then
-  ok "(c) one news_key for gitDiff: the tree, whether each check ran and passed, and what the clone held uncommitted"
+if [ "$(jq -c '.news | length' <<<"$OUT")" = 0 ]; then
+  ok "(c) Gen-1 news_key baggage is purged (0 news_key rows)"
 else bad "(c) news: $(jq -c '.news' <<<"$OUT" | cut -c1-300)"; fi
-if [ "$(jq -c '[.newsRows[] | select(.of == "fileEditResult")]' <<<"$OUT")" = '[{"shape":"news_key","of":"fileEditResult","fields":["path","after"]}]' ] && [ "$(jq -c '.news | length' <<<"$OUT")" = 3 ]; then
-  ok "(e) one news_key for fileEditResult, exactly {of, fields: [path, after]} (nothing else on it: not retired); besides it only gitDiff's and gap's"
-else bad "(e) news: $(jq -c '.news' <<<"$OUT" | cut -c1-300)"; fi
-E="$(PRIOR=edit TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
-D="$(PRIOR=diff TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
-if [ "$(jq -c '[.editWrites, .diffWrites]' <<<"$E")" = '[0,1]' ] && [ "$(jq -c '[.diffWrites, .editWrites]' <<<"$D")" = '[0,1]' ]; then
-  ok "(f) each news_key is found by its own of: no second copy when another shape's key is newer"
-else bad "(f) edit-first $(jq -c '[.editWrites, .diffWrites]' <<<"$E") diff-first $(jq -c '[.diffWrites, .editWrites]' <<<"$D")"; fi
 P="$(PRIOR=stall TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
 U="$(PRIOR=detector TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
-if [ "$(jq -c '.clock' <<<"$OUT")" = '[{"shape":"rhythm","target":"stall","every_ms":1800000}]' ] && [ "$(jq -c '.templateRhythms' <<<"$OUT")" = 1 ] \
+if [ "$(jq -c '.clock' <<<"$OUT")" = '[{"shape":"rhythm","target":"stall","every_ms":1800000}]' ] && [ "$(jq -c '.templateRhythms' <<<"$OUT")" = 4 ] \
   && [ "$(jq -c '.clock' <<<"$P")" = '[{"shape":"rhythm","target":"stall","every_ms":3600000}]' ] \
   && [ "$(jq -c '.clock' <<<"$U")" = '[{"shape":"rhythm","target":"stall","every_ms":1800000}]' ]; then
-  ok "(g) one stall rhythm, every_ms 1800000, beside the detector's, also on a store that already has the detector's; an owner's own stall rhythm is kept"
+  ok "(g) one stall rhythm, every_ms 1800000, beside the 4 standing template rhythms; an owner's own stall rhythm is kept"
 else bad "(g) clock: $(jq -c '[.clock, .templateRhythms]' <<<"$OUT" | cut -c1-300) prior: $(jq -c '.clock' <<<"$P" | cut -c1-200) upgrade: $(jq -c '.clock' <<<"$U" | cut -c1-200)"; fi
 K="$(PRIOR=rule TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
 O="$(PRIOR=oldrule TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"

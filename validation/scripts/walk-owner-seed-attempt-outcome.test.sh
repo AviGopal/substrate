@@ -40,21 +40,18 @@ console.log(JSON.stringify({ ctx: req.map((s) => s?.context ?? null) }))
 server.stop(true)
 TS
 OUT="$(TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
-XL='{"x-latest":{"shapes":["gitCommitResult","gitWorktree","gitDiff"],"moves":["gitCommitResult","gitWorktree"],"same":"cwd","field":"tree","continues":"gap_id"}}'
-LV='{"shape":"land_verdict","latest_by":"tree","where":{"tree":'"$XL"',"role":"described"},"keep":true}'
-DK='{"answers_a_call":true,"latest_by":"call_id","keep":true}'
-AE='{"shape":"attempt_explanation","keep":true}'
+LV='{"shape":"land_verdict","latest_by":"tree","where":{"role":"described"},"keep":true}'
 IW='{"shape":"infra_window","latest_by":"window_id"}'
 AFTER='[.ctx[] | .[(to_entries | map(select((.value | type) == "object" and .value.shape == "gitDiff")) | .[0].key) + 1:]]'
 if [ "$(jq -c "$AFTER | map(.[0])" <<<"$OUT")" = "[$LV,$LV]" ]; then
-  ok "(a) both request variants list the grader's verdict on the diff's own newest tree right after the diff, kept"
+  ok "(a) both request variants list the grader's verdict right after the diff, kept (no Gen-1 x-latest)"
 else bad "(a) after gitDiff: $(jq -c "$AFTER" <<<"$OUT" | cut -c1-300)"; fi
-if [ "$(jq -c "$AFTER" <<<"$OUT")" = "[[$LV,$AE,$IW,$DK],[$LV,$AE,$IW,$DK]]" ]; then
-  ok "(b) the answer of every call the root made is listed last, newest per call, kept"
+if [ "$(jq -c "$AFTER" <<<"$OUT")" = "[[$LV,$IW],[$LV,$IW]]" ]; then
+  ok "(b) infra_window follows land_verdict (Gen-1 attempt_explanation and answers_a_call purged)"
 else bad "(b) after gitDiff: $(jq -c "$AFTER" <<<"$OUT" | cut -c1-300)"; fi
 BEFORE='[.ctx[] | .[0:(to_entries | map(select((.value | type) == "object" and .value.shape == "gitDiff")) | .[0].key) + 1] | map(if type == "string" then . else .shape end)]'
-if [ "$(jq -c "$BEFORE" <<<"$OUT")" = '[["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","request_acts","failure","fileEditResult","failure","gitDiff"],["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","request_acts","failure","fileEditResult","failure","gitDiff"]]' ]; then
-  ok "(c) the entries up to the diff are as before"
+if [ "$(jq -c "$BEFORE" <<<"$OUT")" = '[["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","failure","fileEditResult","failure","gitDiff"],["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","failure","fileEditResult","failure","gitDiff"]]' ]; then
+  ok "(c) the entries up to the diff are as expected (no Gen-1 request_acts)"
 else bad "(c) $(jq -c "$BEFORE" <<<"$OUT" | cut -c1-300)"; fi
 echo; [ "$FAILS" = 0 ] && { echo PASS; exit 0; }
 echo "$FAILS FAILED"; exit 1

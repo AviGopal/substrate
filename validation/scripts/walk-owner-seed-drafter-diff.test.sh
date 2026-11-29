@@ -36,13 +36,12 @@ console.log(JSON.stringify({ ctx: req.map((s) => s?.context ?? null) }))
 server.stop(true)
 TS
 OUT="$(TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
-XL='{"x-latest":{"shapes":["gitCommitResult","gitWorktree","gitDiff"],"moves":["gitCommitResult","gitWorktree"],"same":"cwd","field":"tree","continues":"gap_id"}}'
-WANT='{"shape":"gitDiff","latest_by":"shape","where":{"tree":'"$XL"',"role":"walk"},"whole":true,"keep":true,"covers":{"shape":"hop","on":"call_id"}}'
+WANT='{"shape":"gitDiff","latest_by":"shape","where":{"role":"walk"},"whole":true,"keep":true,"covers":{"shape":"hop","on":"call_id"}}'
 if [ "$(jq -c '[.ctx[] | map(select(.shape? == "gitDiff"))]' <<<"$OUT")" = "[[$WANT],[$WANT]]" ]; then
-  ok "(a) both request variants are shown the clone's newest diff, whole, kept, covering its hop"
+  ok "(a) both request variants are shown the newest diff, whole, kept, covering its hop (no Gen-1 x-latest)"
 else bad "(a) gitDiff entries: $(jq -c '[.ctx[] | map(select(.shape? == "gitDiff"))]' <<<"$OUT" | cut -c1-300)"; fi
-if [ "$(jq -c '[.ctx[] | .[0:(to_entries | map(select((.value | type) == "object" and .value.shape == "gitDiff")) | .[0].key)] | map(if type == "string" then . else .shape end)]' <<<"$OUT")" = '[["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","request_acts","failure","fileEditResult","failure"],["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","request_acts","failure","fileEditResult","failure"]]' ]; then
-  ok "(b) the entries before it are as before"
+if [ "$(jq -c '[.ctx[] | .[0:(to_entries | map(select((.value | type) == "object" and .value.shape == "gitDiff")) | .[0].key)] | map(if type == "string" then . else .shape end)]' <<<"$OUT")" = '[["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","failure","fileEditResult","failure"],["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","failure","fileEditResult","failure"]]' ]; then
+  ok "(b) the entries before it are as expected (no Gen-1 request_acts)"
 else bad "(b) $(jq -c '[.ctx[] | .[0:(to_entries | map(select((.value | type) == "object" and .value.shape == "gitDiff")) | .[0].key)] | map(if type == "string" then . else .shape end)]' <<<"$OUT" | cut -c1-300)"; fi
 echo; [ "$FAILS" = 0 ] && { echo PASS; exit 0; }
 echo "$FAILS FAILED"; exit 1

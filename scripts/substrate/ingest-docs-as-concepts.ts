@@ -1,61 +1,5 @@
-/**
- * ingest-docs-as-concepts — build + refresh the DOC-EXPECTATION surface.
- *
- * A document is an expectation the substrate holds about itself. This ingests each doc
- * SECTION into concept-db as an embedded concept (MiniLM), so the docs become resolvable/
- * searchable shapes: a planner/author dense-searches the relevant principle before acting
- * (feature-compose `consultPrinciples`, shape=architecturePrinciple), and the closure
- * detector (`docs-align-scan.ts`) dense-searches source_type=doc_expectation to find which
- * docs "expect" a landed code change (the dynamic doc↔code tie).
- *
- * IDEMPOTENT (upsert-by-section_key, ingest-side, no concept-db change): a local manifest
- * maps section_key -> { hash, id }. On each run a section is CREATED (POST, fresh embed),
- * UPDATED in place (PATCH /concepts/:id when its text changed — exactly one concept per
- * section_key, never a duplicate), or SKIPPED (unchanged). This makes it safe to run on a
- * timer. Caveat: PATCH updates content but does not re-embed, so a CHANGED section keeps its
- * prior embedding vector until concept-db grows re-embed-on-update; content is always current
- * and the doc_path the detector extracts is unaffected.
- *
- * Coverage: docs/** (excluding the historical archive), root CLAUDE.md, and each
- * repos/<vessel>/CLAUDE.md + README.md — the same watched set as docs-align-scan. Sections
- * split on level-2/3 headers; only sections >= MIN_SECTION_CHARS are ingested.
- *
- * EVICTION (the reap pass): create/update/skip alone make the surface append-only. A section
- * that is renamed, split, shrunk below MIN_SECTION_CHARS, or whose file is deleted or moved
- * keeps its concept forever, because section_key is derived from `<relpath>#<slug(heading)>`
- * and a changed key simply mints a new concept beside the old one. That is not merely untidy:
- * architecture concepts are dense-searched into the code-authoring prompt (top 4), so a stale
- * section competes with its own replacement for the drafter's attention indefinitely. After
- * ingest, any manifest key not re-seen this run is DELETEd from concept-db and dropped from
- * the manifest.
- *
- * The reap is deliberately timid, because deleting live expectations on a transient fault is
- * far worse than carrying a stale one for another six hours. `walkMd` swallows readdir errors
- * and returns what it has, so a partial filesystem read looks exactly like a mass deletion.
- * Three guards, each of which ABORTS the reap and reports rather than proceeding:
- *   - a forced run (INGEST_DOCS) reaps only within the files it was told to read, since it
- *     never looked at the others;
- *   - a file that could not be read this run keeps all of its sections;
- *   - a reap set exceeding REAP_MAX_FRACTION of the manifest is refused wholesale, which is
- *     what a truncated walk or an empty docs/ produces.
- * A refusal is reported as reap:"refused" with the count, never as a clean run, and is filed
- * as a gap (substrateGap_write, stable id `docs-reap-refused`, so a timer that keeps refusing
- * updates one gap rather than minting one per run). A refusal leaves stale sections live in
- * the retrieval surface; a log line alone is read by no one, so the condition must land where
- * gap disposition can act on it. The gap follows the condition: a later run whose reap goes
- * through closes it. A run with nothing on record and nothing found (a volume whose checkout
- * is not populated yet) is not a refusal worth a gap: there is nothing stale to retain.
- * A gap write the gap store refuses is reported as reapGap:"failed", never as "filed".
- *
- * Env:
- *   INGEST_DOCS_ROOT   repo root to read docs from (default SUBSTRATE_ROOT | cwd)
- *   CONCEPT_DB_ENDPOINT concept-db (default http://127.0.0.1:8260)
- *   METABOB_API_KEY    auth (optional)
- *   INGEST_MANIFEST    upsert manifest path (default /workspace/.docs-ingest-manifest.json)
- *   INGEST_DOCS        comma list of doc relpaths to force (default: watched-set discovery)
- *   INGEST_DRYRUN      =1 -> print plan (create/update/skip/reap counts), write nothing
- *   DEV_VESSEL_ENDPOINT development-vessel, the gap store (default http://127.0.0.1:8090)
- */
+// ingest-docs-as-concepts — upsert active doc sections into concept-db and reap stale ones.
+// Excludes archived and Gen-1 workflow docs so concept retrieval reflects the A1-A5 architecture.
 import { readFile, readdir, stat } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -69,42 +13,51 @@ const DRYRUN = process.env["INGEST_DRYRUN"] === "1";
 const DEV_VESSEL = (process.env["DEV_VESSEL_ENDPOINT"] || process.env["DEVELOPMENT_VESSEL_URL"] || "http://127.0.0.1:8090").replace(/\/$/, "");
 const MIN_SECTION_CHARS = 200;
 const MAX_CONTENT_CHARS = 2400;
-// Above this share of the manifest, a reap set is treated as evidence that discovery failed
-// rather than that the docs really changed that much. A genuine restructure lands in batches
-// well under this; a truncated walk lands far above it.
 const REAP_MAX_FRACTION = 0.25;
-
-const authHeaders = { "Content-Type": "application/json", ...(API_KEY ? { Authorization: `ApiKey ${API_KEY}` } : {}) };
-// concept-db embeds each POST synchronously (MiniLM) and runs its own background embed-
-// backfill; ~1600 un-paced POSTs overwhelm it (non-ok under load). Pace + retry so a run
-// converges instead of dropping most sections.
 const PACE_MS = Number(process.env["INGEST_PACE_MS"] ?? "25");
 const MAX_ATTEMPTS = Number(process.env["INGEST_MAX_ATTEMPTS"] ?? "3");
+const REAP_GAP_ID = "docs-reap-refused";
+
+// Stale Gen-1 workflow/activity docs excluded from active concept ingestion.
+export const EXCLUDED_DOC_PREFIXES = ["docs/archive/", "docs/guides/"] as const;
+export const EXCLUDED_GEN1_DOCS = new Set<string>([
+  "docs/API_V2_ACTIVITY.md",
+  "docs/LIVE_DEVELOPMENT.md",
+  "docs/architecture/GOAL_EXECUTION_PATHS_SCHEMA.md",
+  "docs/architecture/sequences/04-improvisation-failure-modes.md",
+  "docs/architecture/sequences/05-hooks-behavior-injection.md",
+  "docs/specs/activity-level-executor-hooks.md",
+  "docs/specs/impulse-write-resolver.md",
+  "docs/process/LEARNING_LOOP_SELFTEST.md",
+  "docs/process/SHAPE_ACTION_EVIDENCE_EXPECTATIONS.md",
+  "docs/process/IMPULSE_CONFORMANCE_LEDGER.md",
+]);
+
+export function isExcludedDoc(relpath: string): boolean {
+  const norm = relpath.replace(/\\/g, "/");
+  return EXCLUDED_GEN1_DOCS.has(norm) || EXCLUDED_DOC_PREFIXES.some((p) => norm.startsWith(p));
+}
+
+const authHeaders = { "Content-Type": "application/json", ...(API_KEY ? { Authorization: `ApiKey ${API_KEY}` } : {}) };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 async function fetchRetry(url: string, init: RequestInit): Promise<Response | null> {
   for (let a = 1; a <= MAX_ATTEMPTS; a++) {
     try {
       const res = await fetch(url, init);
-      if (res.ok) return res;
-      if (res.status < 500 && res.status !== 429) return res; // client error — no retry
-    } catch { /* network/timeout — retry */ }
+      if (res.ok || (res.status < 500 && res.status !== 429)) return res;
+    } catch { /* retry */ }
     if (a < MAX_ATTEMPTS) await sleep(250 * a);
   }
   return null;
 }
 
-function slug(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
-}
-function hash(s: string): string {
-  return createHash("sha256").update(s).digest("hex").slice(0, 16);
-}
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+const hash = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
 
-// Split a markdown doc into (heading, body) sections on level-2/3 headers.
 function sections(md: string): Array<{ heading: string; body: string }> {
   const out: Array<{ heading: string; body: string }> = [];
-  const parts = md.split(/\n(?=#{2,3} )/);
-  for (const part of parts) {
+  for (const part of md.split(/\n(?=#{2,3} )/)) {
     const m = part.match(/^#{2,3}\s+(.+)$/m);
     const heading = m?.[1]?.trim() ?? "(intro)";
     const body = part.replace(/^#{2,3}\s+.+$/m, "").trim();
@@ -113,27 +66,29 @@ function sections(md: string): Array<{ heading: string; body: string }> {
   return out;
 }
 
-// Watched-doc discovery — matches docs-align-scan's set.
 async function walkMd(dir: string, relBase: string, out: string[]): Promise<void> {
   let entries: string[];
   try { entries = await readdir(dir); } catch { return; }
   for (const e of entries) {
     if (e === "node_modules" || e === ".git" || e === "dist" || e.startsWith(".")) continue;
-    if (relBase === "docs" && e === "archive") continue;
+    if (relBase === "docs" && (e === "archive" || e === "guides")) continue;
     const abs = join(dir, e);
     let isDir = false;
     try { isDir = (await stat(abs)).isDirectory(); } catch { continue; }
-    if (isDir) await walkMd(abs, join(relBase, e), out);
-    else if (e.endsWith(".md")) out.push(join(relBase, e));
+    const rel = join(relBase, e);
+    if (isDir) await walkMd(abs, rel, out);
+    else if (e.endsWith(".md") && !isExcludedDoc(rel)) out.push(rel);
   }
 }
 
-async function watchedDocs(): Promise<string[]> {
-  if (process.env["INGEST_DOCS"]) return process.env["INGEST_DOCS"].split(",").map((s) => s.trim()).filter(Boolean);
+export async function watchedDocs(root = ROOT): Promise<string[]> {
+  if (process.env["INGEST_DOCS"]) {
+    return process.env["INGEST_DOCS"].split(",").map((s) => s.trim()).filter((p) => p && !isExcludedDoc(p));
+  }
   const docs: string[] = [];
-  await walkMd(join(ROOT, "docs"), "docs", docs);
-  if (existsSync(join(ROOT, "CLAUDE.md"))) docs.push("CLAUDE.md");
-  const reposRoot = join(ROOT, "repos");
+  await walkMd(join(root, "docs"), "docs", docs);
+  if (existsSync(join(root, "CLAUDE.md"))) docs.push("CLAUDE.md");
+  const reposRoot = join(root, "repos");
   try {
     for (const v of (await readdir(reposRoot)).sort()) {
       if (v.startsWith(".")) continue;
@@ -146,16 +101,8 @@ async function watchedDocs(): Promise<string[]> {
 }
 
 type Manifest = Record<string, { hash: string; id: string }>;
-function loadManifest(): Manifest {
-  try { return JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as Manifest; } catch { return {}; }
-}
-
-// architecture docs keep shape=architecturePrinciple (feature-compose consultPrinciples
-// filters on it); every other watched doc is shape=docSection. All carry
-// source_type=doc_expectation so docs-align-scan's dynamic tie finds them.
-function shapeFor(relpath: string): string {
-  return relpath.startsWith("docs/architecture/") ? "architecturePrinciple" : "docSection";
-}
+const loadManifest = (): Manifest => { try { return JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as Manifest; } catch { return {}; } };
+const shapeFor = (relpath: string) => relpath.startsWith("docs/architecture/") ? "architecturePrinciple" : "docSection";
 
 async function createConcept(relpath: string, heading: string, body: string, sectionKey: string): Promise<string | null> {
   try {
@@ -177,7 +124,6 @@ async function createConcept(relpath: string, heading: string, body: string, sec
   } catch { return null; }
 }
 
-// PATCH content in place (one concept per section_key; no duplicate). Returns ok.
 async function patchConcept(id: string, relpath: string, heading: string, body: string): Promise<boolean> {
   try {
     const res = await fetchRetry(`${CONCEPT_DB}/concepts/${encodeURIComponent(id)}`, {
@@ -190,9 +136,6 @@ async function patchConcept(id: string, relpath: string, heading: string, body: 
   } catch { return false; }
 }
 
-// Retract a concept whose section no longer exists. A 404 counts as success: the goal is
-// "this concept is not in the store", and something else having removed it already satisfies
-// that just as well as our own delete does.
 async function deleteConcept(id: string): Promise<boolean> {
   try {
     const res = await fetchRetry(`${CONCEPT_DB}/concepts/${encodeURIComponent(id)}`, {
@@ -204,15 +147,6 @@ async function deleteConcept(id: string): Promise<boolean> {
   } catch { return false; }
 }
 
-// A refused reap is a condition to act on: stale sections stay retrievable until someone
-// reaps them. File it where gap disposition reads, not only in the journal.
-const REAP_GAP_ID = "docs-reap-refused";
-
-/**
- * POST one gap write. "ok" only when the gap store accepted it: the resolve route answers
- * HTTP 200 with success:false when the resolver refuses (validation and the like), so the
- * status code alone would read a refusal as a filed gap.
- */
 async function writeGap(gap: Record<string, unknown>): Promise<{ ok: true } | { ok: false; why: string }> {
   try {
     const res = await fetch(`${DEV_VESSEL}/v2/impulses/resolve`, {
@@ -238,11 +172,8 @@ async function fileReapRefusedGap(detail: {
 }): Promise<"filed" | "failed"> {
   const emptyWalk = detail.docs === 0;
   const summary = emptyWalk
-    ? `ingest-docs refused its reap: the doc walk found no documents, so ${detail.candidates.length} manifest section(s) ` +
-      "could not be verified against anything; discovery failed and stale doc sections remain retrievable"
-    : `ingest-docs refused to reap ${detail.candidates.length} stale doc section(s): over the safety limit of ${detail.limit} ` +
-      `(${REAP_MAX_FRACTION * 100}% of ${detail.priorSize}); either the walk was truncated or the docs were restructured, ` +
-      "and until a supervised reap runs the removed sections keep being retrieved";
+    ? `ingest-docs refused its reap: the doc walk found no documents, so ${detail.candidates.length} manifest section(s) could not be verified`
+    : `ingest-docs refused to reap ${detail.candidates.length} stale doc section(s): over the safety limit of ${detail.limit} (${REAP_MAX_FRACTION * 100}% of ${detail.priorSize})`;
   const r = await writeGap({
     id: REAP_GAP_ID,
     category: "documentation_drift",
@@ -264,13 +195,12 @@ async function fileReapRefusedGap(detail: {
     },
   });
   if (r.ok === false) {
-    console.error(`[ingest-docs] reap refused; gap filing FAILED (${r.why}) — the refusal is recorded only in this log`);
+    console.error(`[ingest-docs] reap refused; gap filing FAILED (${r.why})`);
     return "failed";
   }
   return "filed";
 }
 
-/** Close the refusal gap once a reap has gone through, if it is open. Reads first so a clean run writes nothing. */
 async function closeReapRefusedGap(reaped: number): Promise<"closed" | "none" | "failed"> {
   let open: Record<string, unknown> | undefined;
   try {
@@ -282,12 +212,12 @@ async function closeReapRefusedGap(reaped: number): Promise<"closed" | "none" | 
     });
     const body = await res.json() as { success?: unknown; body?: { gaps?: Array<Record<string, unknown>> } };
     if (!res.ok || body.success !== true) {
-      console.error(`[ingest-docs] could not read gap ${REAP_GAP_ID} (http=${res.status}); it stays as it is`);
+      console.error(`[ingest-docs] could not read gap ${REAP_GAP_ID} (http=${res.status})`);
       return "failed";
     }
     open = (body.body?.gaps ?? []).find((g) => g["id"] === REAP_GAP_ID && g["status"] === "open");
   } catch (e) {
-    console.error(`[ingest-docs] could not read gap ${REAP_GAP_ID}: ${(e as Error).message}; it stays as it is`);
+    console.error(`[ingest-docs] could not read gap ${REAP_GAP_ID}: ${(e as Error).message}`);
     return "failed";
   }
   if (!open) return "none";
@@ -297,7 +227,6 @@ async function closeReapRefusedGap(reaped: number): Promise<"closed" | "none" | 
     closed_reason: "violation_not_reproduced_on_rescan",
     classification_metadata: {
       ...((open["classification_metadata"] as Record<string, unknown> | undefined) ?? {}),
-      // The gap store refuses a close that names no closer or evidence (development-vessel gapseam).
       closed_by: "ingest-docs-as-concepts",
       close_basis: "condition_gone_on_rescan",
       closed_by_run: { at: new Date().toISOString(), reaped },
@@ -314,13 +243,8 @@ async function main(): Promise<void> {
   const docs = await watchedDocs();
   const forced = !!process.env["INGEST_DOCS"];
   const manifest = loadManifest();
-  // Sized before ingest: a reap candidate can only come from a key that already existed, so
-  // the pre-existing manifest is the population to take a fraction of. Measuring after the
-  // loop would let a run that adds many new sections license a correspondingly larger reap.
   const priorSize = Object.keys(manifest).length;
   let created = 0, updated = 0, skipped = 0, failed = 0, scanned = 0;
-  // Section keys observed this run, and the files we actually managed to read. A file missing
-  // from `readOk` was never inspected, so its absence from `seenKeys` proves nothing.
   const seenKeys = new Set<string>();
   const readOk = new Set<string>();
 
@@ -334,46 +258,31 @@ async function main(): Promise<void> {
       seenKeys.add(sectionKey);
       const contentHash = hash(`${s.heading}\n\n${s.body}`);
       const prior = manifest[sectionKey];
-
       if (prior && prior.hash === contentHash) { skipped++; continue; }
-
       if (DRYRUN) { prior ? updated++ : created++; continue; }
-
-      if (prior && prior.id) {
-        // changed: update in place (bounded — never a duplicate)
-        if (await patchConcept(prior.id, relpath, s.heading, s.body)) {
-          manifest[sectionKey] = { hash: contentHash, id: prior.id };
-          updated++;
-          continue;
-        }
-        // PATCH failed (e.g. concept gone) — fall through to recreate
+      if (prior?.id && await patchConcept(prior.id, relpath, s.heading, s.body)) {
+        manifest[sectionKey] = { hash: contentHash, id: prior.id };
+        updated++;
+        continue;
       }
       const id = await createConcept(relpath, s.heading, s.body, sectionKey);
       if (id) { manifest[sectionKey] = { hash: contentHash, id }; created++; }
       else failed++;
-      if (PACE_MS > 0) await sleep(PACE_MS); // don't overwhelm concept-db's synchronous embed
+      if (PACE_MS > 0) await sleep(PACE_MS);
     }
   }
 
-  // ---- reap: retract concepts whose section no longer exists ----
-  // A key is a candidate only when we can prove we looked. On a forced run that means the
-  // file was named and read; on a full run it also covers a file that has left the watched
-  // set entirely (deleted, moved, or now under docs/archive/), which is the case that a
-  // rename or a restructure produces.
   const candidates = Object.keys(manifest).filter((key) => {
     if (seenKeys.has(key)) return false;
     const relpath = key.slice(0, key.lastIndexOf("#"));
-    if (readOk.has(relpath)) return true;      // read it; this section is genuinely gone
-    if (forced) return false;                  // never inspected the rest of the corpus
-    return !docs.includes(relpath);            // dropped out of the watched set
+    if (readOk.has(relpath)) return true;
+    if (forced) return false;
+    return !docs.includes(relpath);
   });
 
   const limit = Math.floor(priorSize * REAP_MAX_FRACTION);
-  // An empty docs list is a failed walk, not an emptied repo — refuse outright rather than
-  // reasoning about fractions of a manifest we could not verify against anything.
   const refused = docs.length === 0 || candidates.length > limit;
   let reaped = 0, reapFailed = 0;
-
   if (!refused && !DRYRUN) {
     for (const key of candidates) {
       const entry = manifest[key];
@@ -385,31 +294,20 @@ async function main(): Promise<void> {
 
   if (!DRYRUN) { try { await Bun.write(MANIFEST_PATH, JSON.stringify(manifest, null, 0)); } catch { /* best-effort */ } }
 
-  // Nothing on record and nothing found: a checkout not populated yet, with no stale
-  // section to retain. Refused (never a clean reap), but not a gap.
   const nothingToVerify = candidates.length === 0 && priorSize === 0;
-  const reapGap = DRYRUN
-    ? null
-    : refused
-      ? (nothingToVerify ? "not_filed_nothing_on_record" : await fileReapRefusedGap({ candidates, limit, priorSize, docs: docs.length, forced }))
-      : await closeReapRefusedGap(reaped);
+  const reapGap = DRYRUN ? null : refused
+    ? (nothingToVerify ? "not_filed_nothing_on_record" : await fileReapRefusedGap({ candidates, limit, priorSize, docs: docs.length, forced }))
+    : await closeReapRefusedGap(reaped);
 
   console.log(JSON.stringify({
-    ingest: "docs-as-concepts",
-    root: ROOT,
-    docs: docs.length,
-    scanned,
+    ingest: "docs-as-concepts", root: ROOT, docs: docs.length, scanned,
     created, updated, skipped, failed,
-    // "refused" is a distinct outcome from a run with nothing to reap: it means eviction was
-    // due and did not happen, which is a condition to act on rather than a clean result.
     reap: refused ? "refused" : DRYRUN ? "dryrun" : "ok",
-    reapCandidates: candidates.length,
-    reapLimit: limit,
-    reaped, reapFailed,
-    reapGap,
-    manifest: MANIFEST_PATH,
-    dryrun: DRYRUN,
+    reapCandidates: candidates.length, reapLimit: limit, reaped, reapFailed,
+    reapGap, manifest: MANIFEST_PATH, dryrun: DRYRUN,
   }, null, 2));
 }
 
-main().catch((e) => { console.error("[ingest-docs] fatal", e); process.exit(1); });
+if (import.meta.main) {
+  main().catch((e) => { console.error("[ingest-docs] fatal", e); process.exit(1); });
+}

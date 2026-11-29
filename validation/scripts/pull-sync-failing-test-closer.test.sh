@@ -545,16 +545,15 @@ if [ -f "$RECORDS_DIR/src/fold.ts" ]; then
     + [{shape: "gap", role: "detector", gap_id: "g-x", status: "closed"}]
     | to_entries | map(.value + {id: ("r" + (.key | tostring)), seq: (.key + 1), t: "", writer: .value.role, input_refs: []})')"
   XF="$(cd "$RECORDS_DIR" && printf '%s' "$XROWS" | bun -e '
-    const { gapClosures, gapClosuresScan } = await import(process.cwd() + "/src/fold.ts")
+    const { gapObservations } = await import(process.cwd() + "/src/fold.ts")
     const rows = JSON.parse(await Bun.stdin.text())
-    const read = (gs) => gs.map((g) => ({ cells: [...g.cells], refused: g.refused ?? null }))
-    console.log(JSON.stringify([read(gapClosures(rows, 1e9, 1e9)), read(gapClosuresScan(rows, 1e9, 1e9))]))' 2>&1)"
-  if [ "$XF" = '[[{"cells":[],"refused":"no_change"}],[{"cells":[],"refused":"no_change"}]]' ]; then
+    console.log(JSON.stringify(gapObservations(rows, 1e9, 1e9).filter((g: any) => g.ok && g.r === 1)))' 2>&1)"
+  if [ "$XF" = '[]' ]; then
     ok "(x) across repos: red, a landing, the same red at the landed HEAD, then a closing: records' fold credits nobody"
   else bad "(x) across repos: fold=$XF rows=$XROWS"; fi
 else printf 'SKIP - (x) across repos: no records-vessel checkout at %s\n' "$RECORDS_DIR"; fi
 # (ab) the close read by records' fold: the closer's red row, then its named_tests_absent close with no landing between.
-# Nothing was fixed, so the fold credits no one (no_change).
+# Nothing was fixed, so the fold credits no one.
 if [ -f "$RECORDS_DIR/src/fold.ts" ]; then
   reset "$(row g-f x src/a.test.ts "$GEN" '["d > old"]')"
   printf '(fail) d > old\n 0 pass\n 1 fail\n' > "$FAKE/a.test.ts.out"; echo 1 > "$FAKE/a.test.ts.rc"
@@ -564,13 +563,12 @@ if [ -f "$RECORDS_DIR/src/fold.ts" ]; then
   FROWS="$(jq -c -s '[{shape: "credits", role: "owner", target: "gap", by_call: "git_land"}] + map(. + {role: "detector"})
     | to_entries | map(.value + {id: ("r" + (.key | tostring)), seq: (.key + 1), t: "", writer: .value.role, input_refs: []})' "$WRITES")"
   FF="$(cd "$RECORDS_DIR" && printf '%s' "$FROWS" | bun -e '
-    const { gapClosures, gapClosuresScan } = await import(process.cwd() + "/src/fold.ts")
+    const { gapObservations } = await import(process.cwd() + "/src/fold.ts")
     const rows = JSON.parse(await Bun.stdin.text())
-    const read = (gs) => gs.map((g) => ({ cells: [...g.cells], refused: g.refused ?? null }))
-    console.log(JSON.stringify([read(gapClosures(rows, 1e9, 1e9)), read(gapClosuresScan(rows, 1e9, 1e9))]))' 2>&1)"
+    console.log(JSON.stringify(gapObservations(rows, 1e9, 1e9).filter((g: any) => g.ok && g.r === 1)))' 2>&1)"
   if [ "$(printf '%s' "$FROWS" | jq -c 'map([.status, .closed_reason])')" = '[[null,null],["open",null],["closed","named_tests_absent"]]' ] \
-      && [ "$FF" = '[[{"cells":[],"refused":"no_change"}],[{"cells":[],"refused":"no_change"}]]' ]; then
-    ok "[MUST-FAIL] (ab) records' fold reads a red row, then a named_tests_absent close with no landing between: credits no one (no_change)"
+      && [ "$FF" = '[]' ]; then
+    ok "[MUST-FAIL] (ab) records' fold reads a red row, then a named_tests_absent close with no landing between: credits no one"
   else bad "(ab) fold: rows=$(printf '%s' "$FROWS" | jq -c 'map([.status, .closed_reason])') fold=$FF"; fi
 else printf 'SKIP - (ab) fold: no records-vessel checkout at %s\n' "$RECORDS_DIR"; fi
 # twelve names, each failing with a long received: the row's metadata stays within gap_resolve's 4096, evidence_resolve

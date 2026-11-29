@@ -45,25 +45,26 @@ afterAll(() => rmSync(T, { recursive: true, force: true }))
 const schemas = (target: string): Row[] => seeded.filter((r) => r.shape === "shape_schema" && r.target === target)
 
 describe("the route, as the producer is told it", () => {
-  test("[MUST-FAIL] the request's description, both variants, says what path.next is and that a named read or fix comes first", () => {
+  test("[MUST-FAIL] the request's description, both variants, instructs A4 calls planning and reading/fixing failures first (no request_acts)", () => {
     const req = schemas("request")
     expect(req.map((r) => r.variant).sort()).toEqual(["", "gap"])
     for (const r of req) {
-      expect(String(r.description)).toContain("request_acts.path")
-      expect(String(r.description)).toContain("path.next names the calls that move this request")
-      expect(String(r.description)).toContain("unless a failure or refusal row names something to read or fix first")
+      expect(String(r.description)).not.toContain("request_acts")
+      expect(String(r.description)).toContain("1 to 6 calls via calls")
+      expect(String(r.description)).toContain("unless a failure or refused row names something to read or fix first")
     }
   })
 
-  test("[MUST-FAIL] the answer's description says the same, so its promised next call is the route's", () => {
+  test("[MUST-FAIL] the answer's description uses the same step instructions (no request_acts)", () => {
     const ans = schemas("answer")
     expect(ans.length).toBeGreaterThan(0)
-    for (const a of ans) expect(String(a.description)).toContain("path.next names the calls that move this request")
+    for (const a of ans) {
+      expect(String(a.description)).not.toContain("request_acts")
+      expect(String(a.description)).toContain("unless a failure or refused row names something to read or fix first")
+    }
   })
 
-  // a free-text field's bound, read from the seeded schema: the words must carry the same number, so they cannot drift
-  const bounded: [string, string, string][] = [["attempt_explanation", "", "what_failed"], ["attempt_explanation", "gap", "what_failed"],
-    ["attempt_explanation", "", "next_must"], ["attempt_explanation", "gap", "next_must"], ["change_wanted", "gap", "why"]]
+  const bounded: [string, string, string][] = [["change_wanted", "gap", "why"], ["change_wanted", "unscoped", "why"]]
   test("[MUST-FAIL] each bounded free-text field's description states its schema's maxLength", () => {
     for (const [target, variant, field] of bounded) {
       const row = schemas(target).find((r) => String(r.variant ?? "") === variant)
@@ -72,27 +73,22 @@ describe("the route, as the producer is told it", () => {
       const words = String(row?.description)
       const at = words.indexOf(`at most ${n} characters`)
       expect(at).toBeGreaterThan(-1)
-      // said of this field: the nearest bounded field named before the number is this one
-      // a field named as itself, not as part of a dotted path (check.why is the gitDiff row's, not change_wanted's why)
       const lastAt = (f: string): number => Math.max(-1, ...[...words.slice(0, at).matchAll(new RegExp(`(?<![.\\w])${f}(?!\\w)`, "g"))].map((m) => m.index ?? -1))
       const named = bounded.map(([, , f]) => [f, lastAt(f)] as const).filter(([, i]) => i > -1).sort((x, y) => y[1] - x[1])
       expect(named[0]?.[0]).toBe(field)
     }
   })
 
-  test("[MUST-FAIL] what_failed copies the first failing line, not the whole block; no description asks for a copy without a bound", () => {
-    for (const r of schemas("attempt_explanation")) expect(String(r.description)).toContain("first failing line or error with its file and line, not the whole block")
+  test("[MUST-FAIL] Gen-1 attempt_explanation is retired and no description asks for an unbounded copy", () => {
+    expect(schemas("attempt_explanation")).toEqual([])
     for (const r of seeded.filter((x) => x.shape === "shape_schema")) expect(String(r.description)).not.toContain("character for character")
   })
 
-  test("[MUST-FAIL] an attempt explanation, both variants, keeps its own schema refusals in view", () => {
-    const ae = schemas("attempt_explanation")
-    expect(ae.map((r) => String(r.variant ?? "")).sort()).toEqual(["", "gap"])
-    for (const r of ae) expect(r.context).toContainEqual({ shape: "failure", where: { refused: "schema" }, keep: true })
-  })
-
-  test("[GUARD] the request still keeps the newest request_acts in its context", () => {
-    for (const r of schemas("request"))
-      expect(r.context).toContainEqual({ shape: "request_acts", latest_by: "shape", keep: true })
+  test("[GUARD] no schema references deleted request_acts or answers_a_call", () => {
+    const blob = JSON.stringify(seeded)
+    expect(blob).not.toContain("request_acts")
+    expect(blob).not.toContain("answers_a_call")
+    expect(blob).not.toContain("x-equals")
+    expect(blob).not.toContain("repeat_key")
   })
 })
