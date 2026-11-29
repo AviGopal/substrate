@@ -355,8 +355,8 @@ async function main(): Promise<void> {
 
   await seedStanding("walk_trees_reclaim", "walkTreesReclaim", SWEEP_ROWS);
   await seedStanding("walk_failure_detect", "walkFailureReport", SWEEP_ROWS);
-  await seedStanding("trace_compile", "traceCompileResult", SWEEP_ROWS);
-  await seedStanding("posterior_drift_check", "posteriorDriftReport", SWEEP_ROWS);
+  await seedStanding("trace_compile", "traceCompileResult", 60);
+  await seedStanding("posterior_drift_check", "posteriorDriftReport", 60);
 
   await ensure({ shape: "arm", vessel_id: "walk-vessel", arm: "treated", as_of_seq: MAX_SEQ }, { vessel_id: "walk-vessel" }, "arm walk-vessel");
   await ensure({ shape: "shape_description", of: "gap", written_by_role: "detector", words: ["summary"], description: "A check a detector made failed (gap_id, status open|closed, category, severity, summary, repo, meta)." }, { of: "gap" }, "shape_description gap");

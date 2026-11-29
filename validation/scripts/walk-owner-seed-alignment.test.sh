@@ -110,8 +110,8 @@ const standingRhythms = s1.rows.filter((r) => r.shape === "rhythm" && typeof r.t
 const standingShapes = standingTemplates.map((t) => t.calls?.[0]?.shape).sort();
 leg(
   JSON.stringify(standingShapes) === JSON.stringify(["posterior_drift_check", "trace_compile", "walk_failure_detect", "walk_trees_reclaim"])
-    && standingTemplates.every((t) => standingRhythms.some((rh) => rh.template === t.id && rh.every_rows === 240)),
-  "(d) 4 standing activity_template+rhythm pairs seeded (walk_trees_reclaim, walk_failure_detect, trace_compile, posterior_drift_check)",
+    && standingTemplates.every((t) => standingRhythms.some((rh) => rh.template === t.id && rh.every_rows === (["trace_compile", "posterior_drift_check"].includes(t.calls?.[0]?.shape) ? 60 : 240))),
+  "(d) 4 standing activity_template+rhythm pairs seeded (walk_trees_reclaim, walk_failure_detect @240; trace_compile, posterior_drift_check @60)",
 );
 
 leg(s1.secondCode === 0 && s1.afterSecond === s1.afterFirst, `(e) second run is strictly idempotent (${s1.afterFirst} then ${s1.afterSecond} rows)`);
