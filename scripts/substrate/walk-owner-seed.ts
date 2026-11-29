@@ -1011,8 +1011,12 @@ await ensure({
 // prior_count caps how much of its move's coarser record a cell inherits (records' nested levels; the USER: "Cap
 // inheritance"). Uncapped, a move's record from every request swamped a cell's own: the request move fell from .25 to
 // .03 on failures inherited from other requests. The value is the USER's: "4 grades".
-await ensure({ shape: "credits", target: "selection", w_person: 1, w_lapse: 1, w_close: 1, gamma: 0.7, depth: 12, w_check: 0.5, w_use_win: 0, promise_window: 6, prior_count: 4 },
+await ensure({ shape: "credits", target: "selection", w_person: 1, w_lapse: 1, w_close: 1, gamma: 0.7, depth: 12, w_check: 0.5, w_use_win: 0, promise_window: 6, prior_count: 4, surprise_threshold: 1.5, surprise_decay: 0.5, durability_window_s: 86400 },
   { target: "selection" }, "credits selection");
+await ensure({ shape: "credits", target: "root", half_life_s: 86400, unreached_after_s: 86400 },
+  { target: "root" }, "credits root");
+await ensure({ shape: "credits", target: "activity_template", offer_at: 2 },
+  { target: "activity_template" }, "credits activity_template");
 await ensure({ shape: "credits", target: "stability", window_s: 3600 },
   { target: "stability" }, "credits stability");
 // Where a move starts when records' fold has no record for it, at its kind either: the owner's default prior (USER ruling

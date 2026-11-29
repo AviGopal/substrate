@@ -306,6 +306,18 @@ leg(
   "(l) Wave 11F: request/gap bounded budgets, gap_recheck & stability requires rows, w_use_win: 0, credits stability window_s: 3600",
 );
 
+const rootCredits = s1.rows.filter((r) => r.shape === "credits" && r.target === "root").at(-1);
+const tplCredits = s1.rows.filter((r) => r.shape === "credits" && r.target === "activity_template").at(-1);
+leg(
+  selCredits?.surprise_threshold === 1.5
+    && selCredits?.surprise_decay === 0.5
+    && selCredits?.durability_window_s === 86400
+    && rootCredits?.half_life_s === 86400
+    && rootCredits?.unreached_after_s === 86400
+    && tplCredits?.offer_at === 2,
+  "(m) Phase 1 A2: selection surprise/durability, root half_life_s/unreached_after_s, and activity_template offer_at: 2",
+);
+
 process.exit(failed === 0 ? 0 : 1);
 TS
 out="$(cd "$W" && "$BUN" "$W/drive.ts" 2>&1)"; rc=$?
