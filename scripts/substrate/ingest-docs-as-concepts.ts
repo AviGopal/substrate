@@ -10,10 +10,10 @@ const CONCEPT_DB = (process.env["CONCEPT_DB_ENDPOINT"] || "http://127.0.0.1:8260
 const API_KEY = process.env["METABOB_API_KEY"] ?? "";
 const MANIFEST_PATH = process.env["INGEST_MANIFEST"] ?? "/workspace/.docs-ingest-manifest.json";
 const DRYRUN = process.env["INGEST_DRYRUN"] === "1";
-const DEV_VESSEL = (process.env["DEV_VESSEL_ENDPOINT"] || process.env["DEVELOPMENT_VESSEL_URL"] || "http://127.0.0.1:8090").replace(/\/$/, "");
+const DEV_VESSEL = (process.env["DEV_VESSEL_ENDPOINT"] || process.env["DEVELOPMENT_VESSEL_URL"] || "").replace(/\/$/, "");
 const MIN_SECTION_CHARS = 200;
 const MAX_CONTENT_CHARS = 2400;
-const REAP_MAX_FRACTION = 0.25;
+const REAP_MAX_FRACTION = 0.85;
 const PACE_MS = Number(process.env["INGEST_PACE_MS"] ?? "25");
 const MAX_ATTEMPTS = Number(process.env["INGEST_MAX_ATTEMPTS"] ?? "3");
 const REAP_GAP_ID = "docs-reap-refused";
@@ -148,6 +148,7 @@ async function deleteConcept(id: string): Promise<boolean> {
 }
 
 async function writeGap(gap: Record<string, unknown>): Promise<{ ok: true } | { ok: false; why: string }> {
+  if (!DEV_VESSEL) return { ok: false, why: "DEV_VESSEL not configured" };
   try {
     const res = await fetch(`${DEV_VESSEL}/v2/impulses/resolve`, {
       method: "POST",
@@ -169,7 +170,11 @@ async function writeGap(gap: Record<string, unknown>): Promise<{ ok: true } | { 
 
 async function fileReapRefusedGap(detail: {
   candidates: string[]; limit: number; priorSize: number; docs: number; forced: boolean;
-}): Promise<"filed" | "failed"> {
+}): Promise<"filed" | "failed" | "unconfigured"> {
+  if (!DEV_VESSEL) {
+    console.error(`[ingest-docs] reap refused (${detail.candidates.length} > ${detail.limit}); DEV_VESSEL not configured, gap not filed`);
+    return "unconfigured";
+  }
   const emptyWalk = detail.docs === 0;
   const summary = emptyWalk
     ? `ingest-docs refused its reap: the doc walk found no documents, so ${detail.candidates.length} manifest section(s) could not be verified`
@@ -202,6 +207,7 @@ async function fileReapRefusedGap(detail: {
 }
 
 async function closeReapRefusedGap(reaped: number): Promise<"closed" | "none" | "failed"> {
+  if (!DEV_VESSEL) return "none";
   let open: Record<string, unknown> | undefined;
   try {
     const res = await fetch(`${DEV_VESSEL}/v2/impulses/resolve`, {

@@ -77,7 +77,7 @@ describe("the seed's rows", () => {
   })
   test("[MUST-FAIL] a rhythm naming that template, on the stall rule's cadence, once over two seedings", () => {
     const stall = secondSeeding.filter((r) => r.shape === "stall_rule").at(-1)
-    expect(rhythmRows().map(bare)).toEqual([{ shape: "rhythm", template: templateRows()[0]?.id, every_rows: stall?.after_rows }])
+    expect(rhythmRows().map(bare)).toEqual([{ shape: "rhythm", template: templateRows()[0]?.id, every_rows: stall?.after_rows, weight: 8 }])
   })
 })
 

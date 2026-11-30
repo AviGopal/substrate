@@ -41,13 +41,15 @@ server.stop(true)
 TS
 OUT="$(TMPDIR="$T" bun "$T/drive.ts" "$ROOT/scripts/substrate/walk-owner-seed.ts" "$ROOT/scripts/substrate/vessels.inventory.json" 2>/dev/null | tail -1)"
 LV='{"shape":"land_verdict","latest_by":"tree","where":{"role":"described"},"keep":true}'
+WT='{"shape":"walkTreesReclaim","latest_by":"shape","keep":true}'
+PD='{"shape":"posteriorDriftReport","latest_by":"shape","keep":true}'
 IW='{"shape":"infra_window","latest_by":"window_id"}'
 AFTER='[.ctx[] | .[(to_entries | map(select((.value | type) == "object" and .value.shape == "gitDiff")) | .[0].key) + 1:]]'
 if [ "$(jq -c "$AFTER | map(.[0])" <<<"$OUT")" = "[$LV,$LV]" ]; then
   ok "(a) both request variants list the grader's verdict right after the diff, kept (no Gen-1 x-latest)"
 else bad "(a) after gitDiff: $(jq -c "$AFTER" <<<"$OUT" | cut -c1-300)"; fi
-if [ "$(jq -c "$AFTER" <<<"$OUT")" = "[[$LV,$IW],[$LV,$IW]]" ]; then
-  ok "(b) infra_window follows land_verdict (Gen-1 attempt_explanation and answers_a_call purged)"
+if [ "$(jq -c "$AFTER" <<<"$OUT")" = "[[$LV,$WT,$PD,$IW],[$LV,$WT,$PD,$IW]]" ]; then
+  ok "(b) walkTreesReclaim, posteriorDriftReport, and infra_window follow land_verdict (Gen-1 attempt_explanation and answers_a_call purged)"
 else bad "(b) after gitDiff: $(jq -c "$AFTER" <<<"$OUT" | cut -c1-300)"; fi
 BEFORE='[.ctx[] | .[0:(to_entries | map(select((.value | type) == "object" and .value.shape == "gitDiff")) | .[0].key) + 1] | map(if type == "string" then . else .shape end)]'
 if [ "$(jq -c "$BEFORE" <<<"$OUT")" = '[["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","failure","fileEditResult","failure","gitDiff"],["hop","answer","outcome","fileContent","gitWorktree","change_wanted","gitCommitResult","failure","fileEditResult","failure","gitDiff"]]' ]; then

@@ -185,10 +185,10 @@ drift even when the immediate result looks fine.
    traces, and the gap store). Documentation alignment is itself substrate work
    (the docs-align loop), not a manual chore to absorb.
 
-10. **Memory belongs to the system.** The substrate's memory store (the
-    `memoryNote` shape, served by development-vessel) is authoritative; operator-
+10. **Memory belongs to the system.** The substrate's records and concept stores
+    (`records-vessel` WAL and `concept-db`) are authoritative; operator-
     side memory files are a derived cache. Session hooks inject substrate memory
-    at start, mirror memory-file writes back as `memoryNote_write`, and dispatch
+    at start, mirror memory-file writes back, and dispatch
     consolidation at end — all fail open. Recall by querying the resolver; fall
     back to cache files only when the substrate is down, and say so.
 
@@ -272,16 +272,18 @@ A deployment can also mask individual units by name (`DISABLED_VESSELS`), so any
 port may be dark for that reason too. Route by shape through discovery and let
 it place the call; reach for a host port only when you are deliberately talking
 to one machine's copy, and confirm first that the unit is unmasked there. The
-anchors most work touches (`P` is the port prefix): activity-api `P080` (trace store + learner),
-development-vessel `P090` (memoryNote + dev meta-activities), discovery `P100`
-(the routing fixed point), goal-host `P210` (dispatch), concept-db `P260`.
+anchors most work touches (`P` is the port prefix): discovery `P100`
+(the routing fixed point), `records-vessel` (append-only WAL + unified posterior fold),
+`walk-vessel` (shape walk), `described-shape-vessel` (schema-validated production),
+`local-tools-vessel` (tools, `trace_compile`, `gap_recheck`, `posterior_drift_check`),
+`llm-resolver-vessel` (LLM routing), and `concept-db` `P260`.
 
 **Setup, client config, profiles and the full port table** live in one place:
 [README § Installation](README.md#installation). It is the only document with
 setup commands (the acceptance run executes it), so link to it rather than
 restating a launch. The client config is emitted by the image
 (`substrate-connect`), all tooling reads it, and nothing hardcodes an endpoint;
-goal-host is resolved via discovery, never pinned.
+all vessels are resolved via discovery, never pinned.
 
 **Auth:** identity-vessel is the single validator — every vessel checks
 credentials against it (API keys service-to-service, JWTs for browser surfaces).

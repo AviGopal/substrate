@@ -50,6 +50,6 @@ describe("the request schema shows what was installed", () => {
     // the edit-miss rows are ranked in their own test (walk-owner-seed-edit-miss-context); the rest keep their order
     expect(requestContext().filter((e) => (e as Row)?.keep === true).map((e) => (e as Row).shape)
       .filter((s) => s !== "failure" && s !== "fileEditResult"))
-      .toEqual(["gitWorktree", "change_wanted", "gitCommitResult", "gitDiff", "land_verdict"])
+      .toEqual(["gitWorktree", "change_wanted", "gitCommitResult", "gitDiff", "land_verdict", "walkTreesReclaim", "posteriorDriftReport"])
   })
 })

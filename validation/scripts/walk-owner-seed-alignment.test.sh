@@ -92,8 +92,10 @@ leg(
     && r?.schema?.properties?.calls?.minItems === 1 && r?.schema?.properties?.calls?.maxItems === 6
     && JSON.stringify(r?.schema?.properties?.calls?.items?.properties?.shape?.["x-shape-in"]) === JSON.stringify({ read: "shapeDescriptions", keys_of: "content.shape_inputs" })
     && r?.schema?.properties?.pointer !== undefined
+    && [r?.context ?? []].flat().some((e: Row) => e?.shape === "walkTreesReclaim" && e?.keep === true)
+    && [r?.context ?? []].flat().some((e: Row) => e?.shape === "posteriorDriftReport" && e?.keep === true)
     && JSON.stringify(r?.schema?.properties?.uses) === JSON.stringify({ type: "array", items: { type: "string", "x-shown": "drop" } })),
-  "(b) request ('' and 'gap') support Ephemeral Floor A4 calls[1..6] with x-shape-in content.shape_inputs, pointer, uses drop, rank_context, context_budget 98304",
+  "(b) request ('' and 'gap') support Ephemeral Floor A4 calls[1..6], operational kept shapes (walkTreesReclaim, posteriorDriftReport), pointer, uses drop, rank_context, context_budget 98304",
 );
 
 const tmpl = schemaOf(s1.rows, "activity_template", "");
@@ -110,8 +112,8 @@ const standingRhythms = s1.rows.filter((r) => r.shape === "rhythm" && typeof r.t
 const standingShapes = standingTemplates.map((t) => t.calls?.[0]?.shape).sort();
 leg(
   JSON.stringify(standingShapes) === JSON.stringify(["posterior_drift_check", "trace_compile", "walk_failure_detect", "walk_trees_reclaim"])
-    && standingTemplates.every((t) => standingRhythms.some((rh) => rh.template === t.id && rh.every_rows === (["trace_compile", "posterior_drift_check"].includes(t.calls?.[0]?.shape) ? 60 : 240))),
-  "(d) 4 standing activity_template+rhythm pairs seeded (walk_trees_reclaim, walk_failure_detect @240; trace_compile, posterior_drift_check @60)",
+    && standingTemplates.every((t) => standingRhythms.some((rh) => rh.template === t.id && rh.weight === 8 && rh.every_rows === (["trace_compile", "posterior_drift_check"].includes(t.calls?.[0]?.shape) ? 60 : 240))),
+  "(d) 4 standing activity_template+rhythm pairs seeded with weight 8 (walk_trees_reclaim, walk_failure_detect @240; trace_compile, posterior_drift_check @60)",
 );
 
 leg(s1.secondCode === 0 && s1.afterSecond === s1.afterFirst, `(e) second run is strictly idempotent (${s1.afterFirst} then ${s1.afterSecond} rows)`);
@@ -133,9 +135,9 @@ const tmplCredits = s1.rows.filter((r) => r.shape === "credits" && r.target === 
 const stabCredits = s1.rows.filter((r) => r.shape === "credits" && r.target === "stability").at(-1);
 const gapCredits = s1.rows.filter((r) => r.shape === "credits" && r.target === "gap").at(-1);
 leg(
-  selCredits?.surprise_threshold === 1.5 && selCredits?.surprise_decay === 0.5 && selCredits?.durability_window_s === 3600
+  selCredits?.surprise_threshold === 1.5 && selCredits?.surprise_decay === 0.5 && selCredits?.durability_window_s === 3600 && selCredits?.w_use_win === 0.2
     && !!rootCredits && tmplCredits?.offer_at === 2 && stabCredits?.window_s === 3600 && gapCredits?.by_call === "git_land",
-  "(g) credits rows match Phase 3 A5 parameters (selection durability_window_s 3600, root, activity_template offer_at 2, stability, gap)",
+  "(g) credits rows match Phase 3.2 parameters (selection w_use_win 0.2, durability_window_s 3600, root, activity_template offer_at 2, stability, gap)",
 );
 
 const serialized = JSON.stringify(s1.rows);

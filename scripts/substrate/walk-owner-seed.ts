@@ -139,6 +139,8 @@ function buildSchemas(): Row[] {
       { shape: "fileEditResult", latest_by: "path", keep: true }, "failure",
       { shape: "gitDiff", latest_by: "shape", where: { role: "walk" }, whole: true, keep: true, covers: { shape: "hop", on: "call_id" } },
       { shape: "land_verdict", latest_by: "tree", where: { role: "described" }, keep: true },
+      { shape: "walkTreesReclaim", latest_by: "shape", keep: true },
+      { shape: "posteriorDriftReport", latest_by: "shape", keep: true },
       { shape: "infra_window", latest_by: "window_id" },
     ],
     keep_share: 0.25,
@@ -266,7 +268,7 @@ const repositoryRows = (inventory: unknown): Row[] => {
 async function seedStanding(callShape: string, outShape: string, everyRows: number): Promise<void> {
   const id = await ensure({ shape: "activity_template", sig: { in: [], out: [outShape] }, calls: [{ shape: callShape, pointer: {} }] }, undefined, `activity_template ${callShape}`);
   if (id === undefined) throw new Error(`activity_template ${callShape}: no id, rhythm not written`);
-  await ensure({ shape: "rhythm", template: id, every_rows: everyRows }, { template: id }, `rhythm ${callShape}`);
+  await ensure({ shape: "rhythm", template: id, every_rows: everyRows, weight: 8 }, { template: id }, `rhythm ${callShape}`);
 }
 
 async function seedPolicyOnce(): Promise<void> {
@@ -367,7 +369,7 @@ async function main(): Promise<void> {
   ]) await ensure({ shape: "shape_description", ...d }, { of: d.of }, `shape_description ${d.of}`);
 
   await ensure({ shape: "credits", target: "gap", by_call: "git_land", test_categories: ["failing_test", "typecheck_error"], test_reasons: ["named_tests_pass", "named_tests_absent", "suite_passes_again", "testgate_budget_recovered"] }, { target: "gap" }, "credits gap");
-  await ensure({ shape: "credits", target: "selection", w_person: 1, w_lapse: 1, w_close: 1, gamma: 0.7, depth: 12, w_check: 0.5, w_use_win: 0, promise_window: 6, prior_count: 4, surprise_threshold: 1.5, surprise_decay: 0.5, durability_window_s: 3600 }, { target: "selection" }, "credits selection");
+  await ensure({ shape: "credits", target: "selection", w_person: 1, w_lapse: 1, w_close: 1, gamma: 0.7, depth: 12, w_check: 0.5, w_use_win: 0.2, promise_window: 6, prior_count: 4, surprise_threshold: 1.5, surprise_decay: 0.5, durability_window_s: 3600 }, { target: "selection" }, "credits selection");
   await ensure({ shape: "credits", target: "root", half_life_s: 86400, unreached_after_s: 86400 }, { target: "root" }, "credits root");
   await ensure({ shape: "credits", target: "activity_template", offer_at: 2 }, { target: "activity_template" }, "credits activity_template");
   await ensure({ shape: "credits", target: "stability", window_s: 3600 }, { target: "stability" }, "credits stability");
