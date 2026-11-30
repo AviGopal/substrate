@@ -151,8 +151,10 @@ leg(
 
 const staleReq1: Row = { shape: "requires", id: "req-old-1", seq: 1, role: "owner", for: "git_diff", needs: "gitCommitResult", where: { tree: { "x-latest": "gitDiff" } } };
 const staleReq2: Row = { shape: "requires", id: "req-old-2", seq: 2, role: "owner", for: "git_land", needs: "land_verdict", where: { tree: { "x-latest": "gitDiff" }, r: 1 } };
+const staleReq3: Row = { shape: "requires", id: "req-old-3", seq: 4, role: "owner", for: "walk_trees_reclaim", needs: "gap", where: { gap_id: "pull-sync-walk-trees-unreclaimed", status: "open" } };
+const staleReq4: Row = { shape: "requires", id: "req-old-4", seq: 5, role: "owner", for: "gap_recheck", needs: "gitLand", where: { call_id: { "x-pointer": "call_id" } }, group: "landed" };
 const staleTplGap: Row = { shape: "shape_schema", id: "ss-old-gap", seq: 3, role: "owner", target: "activity_template", variant: "gap", inputs: [{ shape: "gap", where: { status: "closed" } }], schema: { type: "object" } };
-const sLive = await runScenario([staleReq1, staleReq2, staleTplGap], stalePolicy);
+const sLive = await runScenario([staleReq1, staleReq2, staleReq3, staleReq4, staleTplGap], stalePolicy);
 const latestReqMap = new Map<string, Row>();
 for (const r of sLive.rows) if (r.shape === "requires") latestReqMap.set(`${r.for}|${r.needs}`, r);
 const latestStaleGapSchema = sLive.rows.filter((r) => r.shape === "shape_schema" && r.target === "activity_template" && r.variant === "gap").at(-1);
@@ -162,11 +164,13 @@ leg(
   sLive.firstCode === 0 && sLive.secondCode === 0 && sLive.afterSecond === sLive.afterFirst
     && latestReqMap.get("git_diff|gitCommitResult")?.retired === true
     && latestReqMap.get("git_land|land_verdict")?.retired === true
+    && latestReqMap.get("walk_trees_reclaim|gap")?.retired === true
+    && latestReqMap.get("gap_recheck|gitLand")?.retired === true
     && latestReqMap.get("git_worktree|change_wanted")?.retired !== true
     && latestStaleGapSchema?.inputs?.[0]?.shape === "owner_template_seed"
     && Array.isArray(cwUnscoped?.context) && !cwUnscoped.context.includes("hop")
     && JSON.stringify(reclaimTpl?.sig?.out) === JSON.stringify(["walkTreesReclaim"]),
-  "(i) live-node upgrade retires pre-Phase-3 x-latest requires + activity_template/gap idempotently, fixes walkTreesReclaim, drops hop from change_wanted/unscoped",
+  "(i) live-node upgrade retires pre-Phase-3 x-latest + walk_trees_reclaim|gap + gap_recheck|gitLand requires + activity_template/gap idempotently, fixes walkTreesReclaim, drops hop from change_wanted/unscoped",
 );
 
 process.exit(failed === 0 ? 0 : 1);

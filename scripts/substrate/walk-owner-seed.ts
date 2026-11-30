@@ -343,7 +343,7 @@ async function main(): Promise<void> {
   await ensure({ shape: "requires", for: "git_worktree", needs: "gap", where: { status: "open", repo: { "x-pointer": "repo" } }, latest_by: "gap_id" }, { for: "git_worktree", needs: "gap" }, "requires git_worktree gap");
   const keepReq = new Set(["git_worktree|change_wanted", "git_worktree|gap"]), latestReq = new Map<string, Row>();
   for (const r of await read("requires")) if ((r.role === undefined || r.role === OWNER) && typeof r.for === "string" && typeof r.needs === "string") latestReq.set(`${r.for}|${r.needs}`, r);
-  for (const [k, r] of latestReq) if (!keepReq.has(k) && r.retired !== true && JSON.stringify(r.where ?? {}).includes("x-latest")) await ensure({ shape: "requires", for: r.for, needs: r.needs, retired: true }, { for: r.for, needs: r.needs }, `retire requires ${r.for} ${r.needs}`);
+  for (const [k, r] of latestReq) if (!keepReq.has(k) && r.retired !== true && (["walk_trees_reclaim|gap", "gap_recheck|gitLand"].includes(k) || JSON.stringify(r.where ?? {}).includes("x-latest"))) await ensure({ shape: "requires", for: r.for, needs: r.needs, retired: true }, { for: r.for, needs: r.needs }, `retire requires ${r.for} ${r.needs}`);
 
   const stallRule = (await read("stall_rule", {})).at(-1);
   if (typeof stallRule?.ends_after === "number" && (stallRule.ends_after !== 3 || typeof stallRule?.slice_hops === "number")) {
