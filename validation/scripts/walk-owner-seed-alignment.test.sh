@@ -101,10 +101,14 @@ leg(
 const tmpl = schemaOf(s1.rows, "activity_template", "");
 const tmplGap = schemaOf(s1.rows, "activity_template", "gap");
 const openSchema = schemaOf(s1.rows, "shape_schema", "open");
+const lvPlain = schemaOf(s1.rows, "land_verdict", "");
+const lvGap = schemaOf(s1.rows, "land_verdict", "gap");
 leg(
   JSON.stringify(tmpl?.inputs) === JSON.stringify([{ shape: "owner_template_seed" }])
-    && tmplGap === undefined && !!openSchema,
-  "(c) minimal unoffered activity_template stub (owner_template_seed), no LLM gap template variant, and shape_schema/open present",
+    && tmplGap === undefined && !!openSchema
+    && String(lvPlain?.description ?? "").includes("suite.passed")
+    && String(lvGap?.description ?? "").includes("suite.passed"),
+  "(c) minimal unoffered activity_template stub (owner_template_seed), no LLM gap template variant, shape_schema/open present, and land_verdict ('' and 'gap') grade r 0 on suite.passed false",
 );
 
 const standingTemplates = s1.rows.filter((r) => r.shape === "activity_template");

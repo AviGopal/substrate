@@ -149,7 +149,7 @@ function buildSchemas(): Row[] {
 
   const landBase: Row = {
     target: "land_verdict",
-    description: `Whether the change in gitDiff does what world_changed asks, correctly and completely: r is 1 when it does, 0 when not, 0 when ${DIFF_CUT_WORDS}, and 0 when typecheck ran and did not pass. Copy repo, tree and typecheck_ran (typecheck.ran) from gitDiff. why says what decided it. ${USES_WORDS} ${JSON_ONLY}`,
+    description: `Whether the change in gitDiff does what world_changed asks, correctly and completely: r is 1 when it does, 0 when not, 0 when ${DIFF_CUT_WORDS}, 0 when typecheck ran and did not pass, and 0 when suite ran and failed (suite.passed false). Copy repo, tree and typecheck_ran (typecheck.ran) from gitDiff. why says what decided it. ${USES_WORDS} ${JSON_ONLY}`,
     schema: {
       type: "object", required: ["repo", "tree", "typecheck_ran", "r", "why"],
       properties: {
@@ -202,7 +202,7 @@ function buildSchemas(): Row[] {
     {
       ...landBase, variant: "gap",
       inputs: [{ shape: "gap", latest_by: "gap_id" }, { shape: "gitDiff", latest_by: "shape", where: { role: "walk" } }],
-      description: `Whether gitDiff fixes the gap's failing check without touching unrelated code: r is 0 when ${DIFF_CUT_WORDS}, typecheck failed, or check did not pass. Copy repo, tree, typecheck_ran from gitDiff. ${USES_WORDS} ${JSON_ONLY}`,
+      description: `Whether gitDiff fixes the gap's failing check without touching unrelated code: r is 0 when ${DIFF_CUT_WORDS}, typecheck failed, suite ran and failed (suite.passed false), or check did not pass. Copy repo, tree, typecheck_ran from gitDiff. ${USES_WORDS} ${JSON_ONLY}`,
     },
     {
       // Minimal unoffered stub (A5): deterministic trace_compile replaces LLM template drafting.
