@@ -113,7 +113,7 @@ function buildSchemas(): Row[] {
   const requestBase: Row = {
     target: "request",
     description: `${WHO_ANSWERS} ${ROUTE_WORDS} Plan the next 1 to 6 calls toward what is asked in calls ([{shape, pointer}]), or a single call in pointer ({type, ...}), or {"none": "<why>"} if done. Every call's shape must be in reads shape_inputs and its pointer must fill required fields. An ask that changes code is done only when a hop shows git_land ended. For an open gap, clone its repo first (git_worktree) and work in the clone's cwd, never a repos/ path; edit where meta.edit_site or meta.sources names, never the check's test file (for operational gaps with no test file, add or update a [MUST-FAIL] *.test.* alongside source edits). Call conceptSearch before non-trivial edits when priors are missing: treat docSection, vessel_construction_pattern and impulse_activity_pattern as required idioms and rejected_approach as forbidden. ${USES_WORDS} ${JSON_ONLY}`,
-    context_budget: 98304, reads_budget: 16384,
+    context_budget: 49152, reads_budget: 16384,
     rank_context: true,
     schema: {
       type: "object",
@@ -143,7 +143,7 @@ function buildSchemas(): Row[] {
       { shape: "posteriorDriftReport", latest_by: "shape", keep: true },
       { shape: "infra_window", latest_by: "window_id" },
     ],
-    keep_share: 0.25,
+    keep_share: 0.35,
     reads: [{ type: "shapeDescriptions", declared: true }, { type: "record_read", shape: "gap", latest_by: "gap_id" }],
   };
 
