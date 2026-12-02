@@ -2181,7 +2181,7 @@
     },
     "/usr/local/share/substrate/active-scripts/vessels.inventory.json": {
       "src": "scripts/substrate/vessels.inventory.json",
-      "src_blob": "9fc9877984f1e93cbc5a2e598e2177387bd4cd17",
+      "src_blob": "bdeedc4a8f3c0b29910b4582fa80a50e3df835f4",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2286,7 +2286,7 @@
     },
     "/usr/local/share/substrate/vessels.inventory.json": {
       "src": "scripts/substrate/vessels.inventory.json",
-      "src_blob": "9fc9877984f1e93cbc5a2e598e2177387bd4cd17",
+      "src_blob": "bdeedc4a8f3c0b29910b4582fa80a50e3df835f4",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2441,7 +2441,7 @@
     },
     "/usr/local/share/substrate/active-scripts/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "86501dab4b1cf7b942fd52e37ab57f1bd9ede340",
+      "src_blob": "ed3dc4838d89aecc89c6c63aa73482fb1ed0b996",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2452,12 +2452,12 @@
       "evidence": {
         "accepted": "claimed by hand with walk-owner-seed-rows.sh, walk-owner-seed-repositories.sh and walk-owner-seed-clone-repo.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "3b0e7949e25906326be6707585b66ba448e34ee3"
+        "mutated_blob": "77b382928748ee5e9e5c682447012989ba76eb0d"
       }
     },
     "/vessels/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "86501dab4b1cf7b942fd52e37ab57f1bd9ede340",
+      "src_blob": "ed3dc4838d89aecc89c6c63aa73482fb1ed0b996",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2468,7 +2468,7 @@
       "evidence": {
         "accepted": "claimed by hand with walk-owner-seed-rows.sh, walk-owner-seed-repositories.sh and walk-owner-seed-clone-repo.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "3b0e7949e25906326be6707585b66ba448e34ee3"
+        "mutated_blob": "77b382928748ee5e9e5c682447012989ba76eb0d"
       }
     },
     "/usr/lib/systemd/system/records-vessel.service.d/50-restart-with-deps.conf": {
@@ -2551,6 +2551,20 @@
     "/usr/local/share/substrate/active-scripts/owner-infra-window.ts": {
       "src": "scripts/substrate/owner-infra-window.ts",
       "src_blob": "233962e26927c8337a480c4d4a800d268159e361",
+      "level": "none",
+      "reason": "unreached",
+      "fixtures": []
+    },
+    "/usr/lib/systemd/system/horizon-vessel.service": {
+      "src": "scripts/substrate/units/horizon-vessel.service",
+      "src_blob": "11cd56aae076ae7b077e18d94896fd622af5819d",
+      "level": "none",
+      "reason": "unreached",
+      "fixtures": []
+    },
+    "/usr/lib/systemd/system/horizon-vessel.service.d/10-secrets-out-of-reach.conf": {
+      "src": "scripts/substrate/units/horizon-vessel.service.d/10-secrets-out-of-reach.conf",
+      "src_blob": "07fe2c6e2e78a3a3d33c820403a00dedd1141442",
       "level": "none",
       "reason": "unreached",
       "fixtures": []

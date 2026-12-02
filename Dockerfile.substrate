@@ -228,6 +228,12 @@ RUN cd walk-vessel && bun install
 COPY repos/walk-vessel/src ./walk-vessel/src
 COPY repos/walk-vessel/tsconfig.json ./walk-vessel/
 
+# horizon-vessel (external shape discovery and ambient world watch — :8280)
+COPY repos/horizon-vessel/package.json repos/horizon-vessel/bun.lock* ./horizon-vessel/
+RUN cd horizon-vessel && bun install
+COPY repos/horizon-vessel/src ./horizon-vessel/src
+COPY repos/horizon-vessel/tsconfig.json ./horizon-vessel/
+
 # --- Substrate runtime config ---
 RUN mkdir -p /etc/substrate /workspace /var/lib/surrealdb /scripts \
  && mkdir -p -m 0700 /etc/substrate/private
@@ -452,6 +458,7 @@ RUN chmod +x /usr/local/bin/substrate-entrypoint /usr/local/bin/gen-env /usr/loc
         records-vessel.service \
         described-shape-vessel.service \
         walk-vessel.service \
+        horizon-vessel.service \
         light-dispatch-vessel.service \
         relevance-sink-vessel.service \
         light-dispatch-healthcheck.timer \

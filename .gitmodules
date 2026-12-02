@@ -77,3 +77,8 @@
 	path = repos/walk-vessel
 	url = ../walk-vessel.git
 	branch = dev
+
+[submodule "repos/horizon-vessel"]
+	path = repos/horizon-vessel
+	url = ../horizon-vessel.git
+	branch = dev

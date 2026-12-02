@@ -1,0 +1,20 @@
+[Unit]
+Description=horizon-vessel (external shape discovery and ambient world watch)
+After=discovery-vessel.service records-vessel.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/substrate/env
+Environment=PORT=8280
+Environment=HOST=0.0.0.0
+Environment=VESSEL_ID=horizon-vessel
+Environment=VESSEL_ENDPOINT=http://127.0.0.1:8280
+WorkingDirectory=/vessels/horizon-vessel
+ExecStart=/root/.bun/bin/bun /vessels/horizon-vessel/src/index.ts
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

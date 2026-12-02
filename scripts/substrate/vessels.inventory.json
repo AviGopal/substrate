@@ -41,20 +41,29 @@
   "_profiles_comment": "PROFILE=<name> selects one of these deployable compositions; apply-inventory is the only place a profile is expanded into units. PROFILE outranks ENABLED_VESSELS and ENABLED_ROLES; ENABLED_EXTRA_VESSELS adds to it and DISABLED_VESSELS subtracts from it afterwards. Two forms, one namespace. composed_profiles compose from role groups exactly as ENABLED_ROLES would, plus the units no role expression can select by itself: 'compute' names goal-host, development, ribosome and local-tools together, so a profile that needs some of them names them. Composing from roles keeps a profile right as units are added, since a new unit joins every profile whose roles include its role. profiles holds explicit unit lists, for compositions that cut across roles. They are separate keys so a selector that predates composition finds no entry for a composed name and refuses loudly, instead of reading the object as a unit list and masking nearly everything. A profile is a named data locality, not a size: standalone holds everything; hub holds the network's learning state and dispatches and self-develops next to it (goal-host, the compute vessels it walks with, the autonomy role, and the learning-liveness and runtime-drift probes that detect a stalled learning loop or drifted running code where that state lives), because the walk reads posteriors every step and the self-development loop turns the gap store into commits; hub-minimal is the bare hub role for a control-plane or relay node; spoke runs the host's own data and tools and resolves identity, traces and models on its hub; surface and compute are the explicit rosters for a human's window and a worker. The default when PROFILE is unset is derived by gen-env from the anchor (standalone for a root, spoke for a remote anchor) and is expressed through the selection it already implies rather than by setting PROFILE. Manifest vessels (\"manifest\": true) are never selected or masked here: the federation relay and transport are enabled by the entrypoint for hub profiles and anchored spokes, and human-surface-vessel is a baked unit the image enables at build, so only DISABLED_VESSELS turns it off. CAVEAT: apply-inventory can only govern units this file names, so a shipped unit absent from `vessels` below runs regardless of the profile; apply-inventory warns about any at boot.",
   "composed_profiles": {
     "standalone": {
-      "roles": ["full"]
+      "roles": [
+        "full"
+      ]
     },
     "hub": {
-      "roles": ["hub", "autonomy"],
+      "roles": [
+        "hub",
+        "autonomy"
+      ],
       "vessels": [
         "runtime-drift.service",
         "runtime-drift.timer"
       ]
     },
     "hub-minimal": {
-      "roles": ["hub"]
+      "roles": [
+        "hub"
+      ]
     },
     "spoke": {
-      "roles": ["spoke"]
+      "roles": [
+        "spoke"
+      ]
     }
   },
   "profiles": {
@@ -200,7 +209,9 @@
       "repo": "human-surface-vessel",
       "health_port": 8310,
       "manifest": true,
-      "nested_packages": ["ui"]
+      "nested_packages": [
+        "ui"
+      ]
     },
     {
       "unit": "obsidian-collaborate.timer",
@@ -313,77 +324,297 @@
     },
     {
       "unit": "ingest-docs.timer",
-      "role": "autonomy"
+      "role": "autonomy",
+      "retired": true
     },
     {
       "_comment": "Below: 28 units that shipped in the image but were absent from this file, so apply-inventory could not disable them in ANY role — a UI-only container ran three LLM resolvers because of exactly this. Naming them here is what makes a role or profile mean something. Timer+service pairs list both: the service is what a stray `systemctl start` reaches.",
       "unit": "coherence-metric.timer",
       "role": "store"
     },
-    { "unit": "coherence-metric.service", "role": "store" },
-    { "unit": "coherence-recover.timer", "role": "store" },
-    { "unit": "coherence-recover.service", "role": "store" },
-    { "unit": "efficiency-failure-tick.timer", "role": "autonomy", "retired": true },
-    { "unit": "efficiency-failure-tick.service", "role": "autonomy", "retired": true },
-    { "unit": "gap-compose.timer", "role": "autonomy", "retired": true },
-    { "unit": "gap-compose.service", "role": "autonomy", "retired": true },
-    { "unit": "self-development-trend.timer", "role": "infra" },
-    { "unit": "self-development-trend.service", "role": "infra" },
-    { "unit": "typecheck-scenario-gen.timer", "role": "autonomy" },
-    { "unit": "typecheck-scenario-gen.service", "role": "autonomy" },
-    { "unit": "memory-budget-check.timer", "role": "infra" },
-    { "unit": "memory-budget-check.service", "role": "infra" },
-    { "unit": "db-contention-check.timer", "role": "store", "retired": true },
-    { "unit": "db-contention-check.service", "role": "store", "retired": true },
-    { "unit": "db-maintenance.timer", "role": "store" },
-    { "unit": "db-maintenance.service", "role": "store" },
-    { "unit": "metric-collector-vessel.service", "role": "compute", "retired": true },
-    { "unit": "gap-store-census.timer", "role": "compute", "retired": true },
-    { "unit": "gap-store-census.service", "role": "compute", "retired": true },
-    { "unit": "joint-liveness.timer", "role": "store", "retired": true },
-    { "unit": "joint-liveness.service", "role": "store", "retired": true },
-    { "_comment": "RETIRED learning-loop units. Their unit files are gone from this tree, but an image built before their removal still ships them, and a shipped unit the inventory does not name runs in every profile. These entries make apply-inventory mask them on such an image whatever the selection; on an image without them they plan nothing. gap-store-census and joint-liveness above write to the removed development-vessel gap store and read activity-api's tables; nothing reads what they write.",
-      "unit": "development-vessel-seed.service", "role": "seed", "retired": true },
-    { "unit": "bootstrap-seeder.service", "role": "seed", "retired": true },
-    { "unit": "compose-teacher.timer", "role": "autonomy", "retired": true },
-    { "unit": "compose-teacher.service", "role": "autonomy", "retired": true },
-    { "unit": "m1-trainer.timer", "role": "autonomy", "retired": true },
-    { "unit": "m1-trainer.service", "role": "autonomy", "retired": true },
-    { "unit": "operator-goal-generator.timer", "role": "autonomy", "retired": true },
-    { "unit": "operator-goal-generator.service", "role": "autonomy", "retired": true },
-    { "unit": "rhythm-cadence.timer", "role": "compute", "retired": true },
-    { "unit": "rhythm-cadence.service", "role": "compute", "retired": true },
-    { "unit": "compose-drift.timer", "role": "store" },
-    { "unit": "compose-drift.service", "role": "store" },
-    { "unit": "validator-liveness.timer", "role": "store" },
-    { "unit": "validator-liveness.service", "role": "store" },
-    { "unit": "trace-store-health-check.timer", "role": "api", "retired": true },
-    { "unit": "trace-store-health-check.service", "role": "api", "retired": true },
-    { "unit": "novnc.service", "role": "desktop" },
-    { "unit": "obsidian-desktop.service", "role": "desktop", "repo": "obsidian-vessel" },
-    { "unit": "obsidian-xorg.service", "role": "desktop", "repo": "obsidian-vessel" },
+    {
+      "unit": "coherence-metric.service",
+      "role": "store"
+    },
+    {
+      "unit": "coherence-recover.timer",
+      "role": "store"
+    },
+    {
+      "unit": "coherence-recover.service",
+      "role": "store"
+    },
+    {
+      "unit": "efficiency-failure-tick.timer",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "efficiency-failure-tick.service",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "gap-compose.timer",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "gap-compose.service",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "self-development-trend.timer",
+      "role": "infra"
+    },
+    {
+      "unit": "self-development-trend.service",
+      "role": "infra"
+    },
+    {
+      "unit": "typecheck-scenario-gen.timer",
+      "role": "autonomy"
+    },
+    {
+      "unit": "typecheck-scenario-gen.service",
+      "role": "autonomy"
+    },
+    {
+      "unit": "memory-budget-check.timer",
+      "role": "infra"
+    },
+    {
+      "unit": "memory-budget-check.service",
+      "role": "infra"
+    },
+    {
+      "unit": "db-contention-check.timer",
+      "role": "store",
+      "retired": true
+    },
+    {
+      "unit": "db-contention-check.service",
+      "role": "store",
+      "retired": true
+    },
+    {
+      "unit": "db-maintenance.timer",
+      "role": "store"
+    },
+    {
+      "unit": "db-maintenance.service",
+      "role": "store"
+    },
+    {
+      "unit": "metric-collector-vessel.service",
+      "role": "compute",
+      "retired": true
+    },
+    {
+      "unit": "gap-store-census.timer",
+      "role": "compute",
+      "retired": true
+    },
+    {
+      "unit": "gap-store-census.service",
+      "role": "compute",
+      "retired": true
+    },
+    {
+      "unit": "joint-liveness.timer",
+      "role": "store",
+      "retired": true
+    },
+    {
+      "unit": "joint-liveness.service",
+      "role": "store",
+      "retired": true
+    },
+    {
+      "_comment": "RETIRED learning-loop units. Their unit files are gone from this tree, but an image built before their removal still ships them, and a shipped unit the inventory does not name runs in every profile. These entries make apply-inventory mask them on such an image whatever the selection; on an image without them they plan nothing. gap-store-census and joint-liveness above write to the removed development-vessel gap store and read activity-api's tables; nothing reads what they write.",
+      "unit": "development-vessel-seed.service",
+      "role": "seed",
+      "retired": true
+    },
+    {
+      "unit": "bootstrap-seeder.service",
+      "role": "seed",
+      "retired": true
+    },
+    {
+      "unit": "compose-teacher.timer",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "compose-teacher.service",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "m1-trainer.timer",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "m1-trainer.service",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "operator-goal-generator.timer",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "operator-goal-generator.service",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "rhythm-cadence.timer",
+      "role": "compute",
+      "retired": true
+    },
+    {
+      "unit": "rhythm-cadence.service",
+      "role": "compute",
+      "retired": true
+    },
+    {
+      "unit": "compose-drift.timer",
+      "role": "store"
+    },
+    {
+      "unit": "compose-drift.service",
+      "role": "store"
+    },
+    {
+      "unit": "validator-liveness.timer",
+      "role": "store"
+    },
+    {
+      "unit": "validator-liveness.service",
+      "role": "store"
+    },
+    {
+      "unit": "trace-store-health-check.timer",
+      "role": "api",
+      "retired": true
+    },
+    {
+      "unit": "trace-store-health-check.service",
+      "role": "api",
+      "retired": true
+    },
+    {
+      "unit": "novnc.service",
+      "role": "desktop"
+    },
+    {
+      "unit": "obsidian-desktop.service",
+      "role": "desktop",
+      "repo": "obsidian-vessel"
+    },
+    {
+      "unit": "obsidian-xorg.service",
+      "role": "desktop",
+      "repo": "obsidian-vessel"
+    },
     {
       "_comment": "Below: the .service half of timer-driven units whose .timer was already listed. Governed in EFFECT today (mask the timer and nothing schedules them), but not by name — so a stray `systemctl start <unit>` reaches a unit no role selected. Roles here are copied from each unit's own timer, never guessed, so a role that selects the timer selects the service with it.",
       "unit": "auto-describe-resolvers.service",
       "role": "autonomy"
     },
-    { "unit": "autonomy-metrics.service", "role": "infra", "retired": true },
-    { "unit": "composition-edge-reconcile.service", "role": "autonomy", "retired": true },
-    { "unit": "funnel-drain.service", "role": "autonomy", "retired": true },
-    { "unit": "ingest-docs.service", "role": "autonomy" },
-    { "unit": "light-dispatch-healthcheck.service", "role": "infra", "retired": true },
-    { "unit": "model-reality-audit.service", "role": "store" },
-    { "unit": "observe-orthogonal-refresh.service", "role": "autonomy" },
-    { "unit": "obsidian-collaborate.service", "role": "ui", "repo": "obsidian-vessel" },
-    { "unit": "self-operational-health.service", "role": "infra", "retired": true },
-    { "unit": "self-recovery.service", "role": "infra" },
-    { "unit": "self-repair-operational.service", "role": "infra" },
-    { "unit": "runtime-drift.service", "role": "compute" },
-    { "unit": "spectral-gap.service", "role": "store" },
-    { "unit": "substrate-pull-sync.service", "role": "infra" },
-    { "unit": "surgical-gap-scan.service", "role": "autonomy", "retired": true },
-    { "unit": "records-vessel.service", "role": "learner", "repo": "records-vessel" },
-    { "unit": "described-shape-vessel.service", "role": "walker", "repo": "described-shape-vessel" },
-    { "unit": "walk-vessel.service", "role": "walker", "repo": "walk-vessel" }
+    {
+      "unit": "autonomy-metrics.service",
+      "role": "infra",
+      "retired": true
+    },
+    {
+      "unit": "composition-edge-reconcile.service",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "funnel-drain.service",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "ingest-docs.service",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "light-dispatch-healthcheck.service",
+      "role": "infra",
+      "retired": true
+    },
+    {
+      "unit": "model-reality-audit.service",
+      "role": "store"
+    },
+    {
+      "unit": "observe-orthogonal-refresh.service",
+      "role": "autonomy"
+    },
+    {
+      "unit": "obsidian-collaborate.service",
+      "role": "ui",
+      "repo": "obsidian-vessel"
+    },
+    {
+      "unit": "self-operational-health.service",
+      "role": "infra",
+      "retired": true
+    },
+    {
+      "unit": "self-recovery.service",
+      "role": "infra"
+    },
+    {
+      "unit": "self-repair-operational.service",
+      "role": "infra"
+    },
+    {
+      "unit": "runtime-drift.service",
+      "role": "compute"
+    },
+    {
+      "unit": "spectral-gap.service",
+      "role": "store"
+    },
+    {
+      "unit": "substrate-pull-sync.service",
+      "role": "infra"
+    },
+    {
+      "unit": "surgical-gap-scan.service",
+      "role": "autonomy",
+      "retired": true
+    },
+    {
+      "unit": "records-vessel.service",
+      "role": "learner",
+      "repo": "records-vessel"
+    },
+    {
+      "unit": "described-shape-vessel.service",
+      "role": "walker",
+      "repo": "described-shape-vessel"
+    },
+    {
+      "unit": "walk-vessel.service",
+      "role": "walker",
+      "repo": "walk-vessel"
+    },
+    {
+      "unit": "horizon-vessel.service",
+      "role": "compute",
+      "repo": "horizon-vessel",
+      "health_port": 8280
+    }
   ]
 }
