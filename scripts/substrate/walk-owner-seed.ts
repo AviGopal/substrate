@@ -113,7 +113,7 @@ function buildSchemas(): Row[] {
   const requestBase: Row = {
     target: "request",
     description: `${WHO_ANSWERS} ${ROUTE_WORDS} Plan the next 1 to 6 calls toward what is asked in calls ([{shape, pointer}]), or {"none": "<why>"} if done. Every call's shape must be in reads shape_inputs and its pointer must fill required fields. An ask that changes code is done only when a hop shows git_land ended. For an open gap, reuse an existing gitWorktree row's exact cwd from context (or clone its repo first with git_worktree and chain {{ calls.0.output.cwd }}/...), never a repos/ or unsuffixed walk-trees/<repo> path; end code-change batches at git_diff (git_land chains automatically after land_verdict r:1); edit where meta.edit_site or meta.sources names, never the check's test file (for operational gaps with no test file, add or update a [MUST-FAIL] *.test.* alongside source edits). Call conceptSearch before non-trivial edits when priors are missing: treat docSection, vessel_construction_pattern and impulse_activity_pattern as required idioms and rejected_approach as forbidden. ${USES_WORDS} ${JSON_ONLY}`,
-    context_budget: 65536, reads_budget: 16384,
+    context_budget: 163840, reads_budget: 16384,
     rank_context: true,
     schema: {
       type: "object",
@@ -143,14 +143,14 @@ function buildSchemas(): Row[] {
       { shape: "boundShape", latest_by: "target", keep: true },
       { shape: "capabilityObservation", latest_by: "served", keep: true },
       { shape: "uiViewState", latest_by: "region", keep: true },
-      { shape: "fileContent", whole: true, latest_by: "path", keep: true, covers: { shape: "hop", on: "call_id" } },
       { shape: "boundedShellResult", latest_by: "call_id", keep: true, covers: { shape: "hop", on: "call_id" } },
+      { shape: "fileContent", whole: true, latest_by: "path", keep: true, covers: { shape: "hop", on: "call_id" } },
       "hop", "answer", "outcome", "failure",
       { shape: "walkTreesReclaim", latest_by: "shape", keep: true },
       { shape: "posteriorDriftReport", latest_by: "shape", keep: true },
       { shape: "infra_window", latest_by: "window_id" },
     ],
-    keep_share: 0.6,
+    keep_share: 0.75,
     reads: [{ type: "shapeDescriptions", declared: true }, { type: "record_read", shape: "gap", latest_by: "gap_id" }, { type: "conceptSearch", optional: true, query: { "x-inputs": ["what", "summary", "signature", "claim"], optional: true }, limit: 6 }],
   };
 
