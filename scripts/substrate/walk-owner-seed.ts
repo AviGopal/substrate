@@ -105,25 +105,24 @@ async function ensureReplacing(row: Row, where: Row, priors: Row[], label: strin
 const JSON_ONLY = "Reply with only the JSON object: no prose, no code fence.";
 const USES = { type: "array", items: { type: "string", "x-shown": "drop" } };
 const USES_WORDS = "uses lists the id of each row you were shown that this relies on, and only those: each row's own top-level id, never an id written inside one of its fields, nor a row named only in not_shown_whole or named_not_shown, nor a row a read returned that does not name one of your inputs. An id that names no row you were shown is left out and passes no credit.";
-const WHO_ANSWERS = "You are one step of the walk. Act by planning 1 to 6 calls via calls ([{shape, pointer}]) chosen from reads shape_inputs (such as git_worktree, fs_edit, fs_write, git_commit, git_diff, git_land); while a needed tool has not yet succeeded, saying you cannot act is false.";
+const WHO_ANSWERS = "You are one step of the walk. Batch 1 to 6 calls in calls ([{shape, pointer}]) from reads shape_inputs, chaining earlier outputs with {{ calls.0.output.<field> }} (e.g. git_worktree + fs_read, or fs_edit + fs_write + git_commit + git_diff; pass from_cwd to git_worktree to carry edits off a clone_behind clone); while a needed tool has not succeeded, saying you cannot act is false.";
 const ROUTE_WORDS = "Choose the next calls that advance the ask, unless a failure or refused row names something to read or fix first; then read or fix exactly that.";
 const DIFF_CUT_WORDS = "the gitDiff row's own truncated is true (the one beside its diff, not one inside its typecheck, check or suite), because then you were not shown the whole change; a truncated inside a run says only that the run's output was cut at its bound, and decides nothing by itself";
 
 function buildSchemas(): Row[] {
   const requestBase: Row = {
     target: "request",
-    description: `${WHO_ANSWERS} ${ROUTE_WORDS} Plan the next 1 to 6 calls toward what is asked in calls ([{shape, pointer}]), or a single call in pointer ({type, ...}), or {"none": "<why>"} if done. Every call's shape must be in reads shape_inputs and its pointer must fill required fields. An ask that changes code is done only when a hop shows git_land ended. For an open gap, clone its repo first (git_worktree) and work in the clone's cwd, never a repos/ path; edit where meta.edit_site or meta.sources names, never the check's test file (for operational gaps with no test file, add or update a [MUST-FAIL] *.test.* alongside source edits). Call conceptSearch before non-trivial edits when priors are missing: treat docSection, vessel_construction_pattern and impulse_activity_pattern as required idioms and rejected_approach as forbidden. ${USES_WORDS} ${JSON_ONLY}`,
+    description: `${WHO_ANSWERS} ${ROUTE_WORDS} Plan the next 1 to 6 calls toward what is asked in calls ([{shape, pointer}]), or {"none": "<why>"} if done. Every call's shape must be in reads shape_inputs and its pointer must fill required fields. An ask that changes code is done only when a hop shows git_land ended. For an open gap, clone its repo first (git_worktree) and work in the clone's cwd, never a repos/ path; edit where meta.edit_site or meta.sources names, never the check's test file (for operational gaps with no test file, add or update a [MUST-FAIL] *.test.* alongside source edits). Call conceptSearch before non-trivial edits when priors are missing: treat docSection, vessel_construction_pattern and impulse_activity_pattern as required idioms and rejected_approach as forbidden. ${USES_WORDS} ${JSON_ONLY}`,
     context_budget: 49152, reads_budget: 16384,
     rank_context: true,
     schema: {
       type: "object",
-      anyOf: [{ required: ["calls"] }, { required: ["pointer"] }, { required: ["none"] }],
+      anyOf: [{ required: ["calls"] }, { required: ["none"] }],
       properties: {
         calls: {
           type: "array", minItems: 1, maxItems: 6,
           items: { type: "object", required: ["shape", "pointer"], properties: { shape: { type: "string", "x-shape-in": { read: "shapeDescriptions", keys_of: "content.shape_inputs" } }, pointer: { type: "object" } } },
         },
-        pointer: { type: "object", required: ["type"], properties: { type: { type: "string", minLength: 1 } } },
         none: { type: "string", minLength: 1 },
         uses: USES,
       },
@@ -144,7 +143,7 @@ function buildSchemas(): Row[] {
       { shape: "infra_window", latest_by: "window_id" },
     ],
     keep_share: 0.35,
-    reads: [{ type: "shapeDescriptions", declared: true }, { type: "record_read", shape: "gap", latest_by: "gap_id" }],
+    reads: [{ type: "shapeDescriptions", declared: true }, { type: "record_read", shape: "gap", latest_by: "gap_id" }, { type: "conceptSearch", optional: true, query: { "x-inputs": ["what", "summary", "signature", "claim"], optional: true }, limit: 6 }],
   };
 
   const landBase: Row = {
@@ -346,10 +345,10 @@ async function main(): Promise<void> {
   for (const [k, r] of latestReq) if (!keepReq.has(k) && r.retired !== true && (["walk_trees_reclaim|gap", "gap_recheck|gitLand"].includes(k) || JSON.stringify(r.where ?? {}).includes("x-latest"))) await ensure({ shape: "requires", for: r.for, needs: r.needs, retired: true }, { for: r.for, needs: r.needs }, `retire requires ${r.for} ${r.needs}`);
 
   const stallRule = (await read("stall_rule", {})).at(-1);
-  if (typeof stallRule?.ends_after === "number" && (stallRule.ends_after !== 3 || typeof stallRule?.slice_hops === "number")) {
+  if (typeof stallRule?.ends_after === "number" && typeof stallRule?.slice_hops === "number" && stallRule?.max_concurrent === 3) {
     console.log(`[walk-owner-seed] stall_rule: kept (${stallRule.id})`);
   } else {
-    await ensure({ shape: "stall_rule", after_rows: stallRule?.after_rows ?? SWEEP_ROWS, ends_after: typeof stallRule?.ends_after === "number" ? stallRule.ends_after : 3, slice_hops: typeof stallRule?.slice_hops === "number" ? stallRule.slice_hops : 8, ...(typeof stallRule?.no_path_weight === "number" ? { no_path_weight: stallRule.no_path_weight } : {}) }, {}, "stall_rule");
+    await ensure({ shape: "stall_rule", after_rows: stallRule?.after_rows ?? SWEEP_ROWS, ends_after: typeof stallRule?.ends_after === "number" ? stallRule.ends_after : 3, slice_hops: typeof stallRule?.slice_hops === "number" ? stallRule.slice_hops : 8, max_concurrent: 3, ...(typeof stallRule?.no_path_weight === "number" ? { no_path_weight: stallRule.no_path_weight } : {}) }, {}, "stall_rule");
   }
   await ensureAbsent({ shape: "rhythm", target: "stall", every_ms: 1_800_000 }, { target: "stall" }, "rhythm stall");
   await ensure({ shape: "failure_rule", target: "walk_failure", min_count: 3, min_roots: 1, window_rows: 2000, quiet_rows: 2000, write: true }, { target: "walk_failure" }, "failure_rule walk_failure");
@@ -360,6 +359,7 @@ async function main(): Promise<void> {
   await seedStanding("trace_compile", "traceCompileResult", 60);
   await seedStanding("posterior_drift_check", "posteriorDriftReport", 60);
   await seedStanding("target_watch", "watchState", 60);
+  await seedStanding("surface_watch", "surfaceWatchState", 80);
 
   await ensure({ shape: "arm", vessel_id: "walk-vessel", arm: "treated", as_of_seq: MAX_SEQ }, { vessel_id: "walk-vessel" }, "arm walk-vessel");
   await ensure({ shape: "shape_description", of: "gap", written_by_role: "detector", words: ["summary"], description: "A check a detector made failed (gap_id, status open|closed, category, severity, summary, repo, meta)." }, { of: "gap" }, "shape_description gap");
