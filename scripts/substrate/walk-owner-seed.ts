@@ -105,14 +105,14 @@ async function ensureReplacing(row: Row, where: Row, priors: Row[], label: strin
 const JSON_ONLY = "Reply with only the JSON object: no prose, no code fence.";
 const USES = { type: "array", items: { type: "string", "x-shown": "drop" } };
 const USES_WORDS = "uses lists the id of each row you were shown that this relies on, and only those: each row's own top-level id, never an id written inside one of its fields, nor a row named only in not_shown_whole or named_not_shown, nor a row a read returned that does not name one of your inputs. An id that names no row you were shown is left out and passes no credit.";
-const WHO_ANSWERS = "You are one step of the walk. Batch 1 to 6 calls in calls ([{shape, pointer}]) from reads shape_inputs, chaining earlier outputs with {{ calls.0.output.<field> }} (e.g. git_worktree + fs_read, or fs_edit + fs_write + git_commit + git_diff; pass from_cwd to git_worktree to carry edits off a clone_behind clone); while a needed tool has not succeeded, saying you cannot act is false.";
+const WHO_ANSWERS = "You are one step of the walk. Batch 1 to 6 calls in calls ([{shape, pointer}]) from reads shape_inputs, chaining earlier outputs with {{ calls.0.output.<field> }} (e.g. git_worktree + fs_read using {{ calls.0.output.cwd }}/..., or fs_edit + fs_write + bounded_shell + git_commit + git_diff; reuse an existing gitWorktree row's exact cwd unless clone_behind, then pass from_cwd to git_worktree; never guess /workspace/git/walk-trees/<repo> without its suffix, and never put git_land in the same batch as fs_edit/fs_write/git_commit because git_land requires land_verdict r:1 on gitDiff first); while a needed tool has not succeeded, saying you cannot act is false.";
 const ROUTE_WORDS = "Choose the next calls that advance the ask, unless a failure or refused row names something to read or fix first; then read or fix exactly that.";
 const DIFF_CUT_WORDS = "the gitDiff row's own truncated is true (the one beside its diff, not one inside its typecheck, check or suite), because then you were not shown the whole change; a truncated inside a run says only that the run's output was cut at its bound, and decides nothing by itself";
 
 function buildSchemas(): Row[] {
   const requestBase: Row = {
     target: "request",
-    description: `${WHO_ANSWERS} ${ROUTE_WORDS} Plan the next 1 to 6 calls toward what is asked in calls ([{shape, pointer}]), or {"none": "<why>"} if done. Every call's shape must be in reads shape_inputs and its pointer must fill required fields. An ask that changes code is done only when a hop shows git_land ended. For an open gap, clone its repo first (git_worktree) and work in the clone's cwd, never a repos/ path; edit where meta.edit_site or meta.sources names, never the check's test file (for operational gaps with no test file, add or update a [MUST-FAIL] *.test.* alongside source edits). Call conceptSearch before non-trivial edits when priors are missing: treat docSection, vessel_construction_pattern and impulse_activity_pattern as required idioms and rejected_approach as forbidden. ${USES_WORDS} ${JSON_ONLY}`,
+    description: `${WHO_ANSWERS} ${ROUTE_WORDS} Plan the next 1 to 6 calls toward what is asked in calls ([{shape, pointer}]), or {"none": "<why>"} if done. Every call's shape must be in reads shape_inputs and its pointer must fill required fields. An ask that changes code is done only when a hop shows git_land ended. For an open gap, reuse an existing gitWorktree row's exact cwd from context (or clone its repo first with git_worktree and chain {{ calls.0.output.cwd }}/...), never a repos/ or unsuffixed walk-trees/<repo> path; end code-change batches at git_diff (git_land chains automatically after land_verdict r:1); edit where meta.edit_site or meta.sources names, never the check's test file (for operational gaps with no test file, add or update a [MUST-FAIL] *.test.* alongside source edits). Call conceptSearch before non-trivial edits when priors are missing: treat docSection, vessel_construction_pattern and impulse_activity_pattern as required idioms and rejected_approach as forbidden. ${USES_WORDS} ${JSON_ONLY}`,
     context_budget: 49152, reads_budget: 16384,
     rank_context: true,
     schema: {
@@ -135,7 +135,14 @@ function buildSchemas(): Row[] {
       { shape: "change_wanted", latest_by: "repo", keep: true },
       { shape: "gitCommitResult", latest_by: "shape", keep: true },
       { shape: "failure", where: { call: "fs_edit" }, latest_by: "path", whole: true, keep: true },
-      { shape: "fileEditResult", latest_by: "path", keep: true }, "failure",
+      { shape: "fileEditResult", latest_by: "path", keep: true },
+      { shape: "fileWriteResult", latest_by: "path", keep: true },
+      { shape: "boundedShellResult", latest_by: "call_id" },
+      { shape: "uiViewState", latest_by: "region", keep: true },
+      { shape: "capabilityObservation", latest_by: "served", keep: true },
+      { shape: "targetDescriptor", latest_by: "target" },
+      { shape: "probeObservation", latest_by: "target" },
+      { shape: "boundShape", latest_by: "target", keep: true }, "failure",
       { shape: "gitDiff", latest_by: "shape", where: { role: "walk" }, whole: true, keep: true, covers: { shape: "hop", on: "call_id" } },
       { shape: "land_verdict", latest_by: "tree", where: { role: "described" }, keep: true },
       { shape: "walkTreesReclaim", latest_by: "shape", keep: true },
@@ -358,8 +365,8 @@ async function main(): Promise<void> {
   await seedStanding("walk_failure_detect", "walkFailureReport", SWEEP_ROWS);
   await seedStanding("trace_compile", "traceCompileResult", 60);
   await seedStanding("posterior_drift_check", "posteriorDriftReport", 60);
-  await seedStanding("target_watch", "watchState", 60);
-  await seedStanding("surface_watch", "surfaceWatchState", 80);
+  await seedStanding("target_watch", "watchState", 40);
+  await seedStanding("surface_watch", "surfaceWatchState", 40);
 
   await ensure({ shape: "arm", vessel_id: "walk-vessel", arm: "treated", as_of_seq: MAX_SEQ }, { vessel_id: "walk-vessel" }, "arm walk-vessel");
   await ensure({ shape: "shape_description", of: "gap", written_by_role: "detector", words: ["summary"], description: "A check a detector made failed (gap_id, status open|closed, category, severity, summary, repo, meta)." }, { of: "gap" }, "shape_description gap");
