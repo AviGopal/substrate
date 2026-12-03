@@ -362,7 +362,7 @@ async function main(): Promise<void> {
   await ensureReplacing({ shape: "suite_bound", suite_step_ms: 600_000 }, { role: OWNER }, [{ shape: "suite_bound", suite_step_ms: 330_000, repo: undefined }], "suite_bound");
 
   await seedStanding("walk_trees_reclaim", "walkTreesReclaim", SWEEP_ROWS);
-  await seedStanding("walk_failure_detect", "walkFailureReport", SWEEP_ROWS);
+  await seedStanding("walk_failure_detect", "walkFailureReport", 60);
   await seedStanding("trace_compile", "traceCompileResult", 60);
   await seedStanding("posterior_drift_check", "posteriorDriftReport", 60);
   await seedStanding("target_watch", "watchState", 40);
