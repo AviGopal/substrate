@@ -174,8 +174,6 @@ validation/scripts/secret-dir-mask.test.sh	exempt_list | grep -qx "$u" || bad "(
 validation/scripts/secret-scope-lint.test.sh	consumers_of "$n" | grep -qx "$un" || bad "$u's resolved env holds $n, and the manifest does not name it a consumer"	unit or env names
 validation/scripts/status-boot-stall-window.test.sh	grep -q 'boot_jobs_sample' "$T/blk.sh" 2>/dev/null && grep -q 'boot_jobs_sample() {' "$T/sample.sh" && tail -1 "$T/blk.sh" | grep -q 'esac' \	a test fixture's own lines (its calls, log, gap rows, or a block cut from a script)
 validation/scripts/status-usable-walk.test.sh	if grep -q -- '--ask-rows' "$T/rows-block.sh" && tail -1 "$T/rows-block.sh" | grep -q '^    fi$'; then	a test fixture's own lines (its calls, log, gap rows, or a block cut from a script)
-validation/scripts/gate/fixtures/walk-owner-seed-clone-repo.sh	$out	matches the drive's one VERDICT line, its last, so the writer has finished before grep can exit (an accepted gate fixture)
-validation/scripts/gate/fixtures/walk-owner-seed-gap-site.sh	$out	matches the drive's one VERDICT line, its last, so the writer has finished before grep can exit (an accepted gate fixture)
 validation/scripts/gate/fixtures/walk-owner-seed-repositories.sh	$out	matches the drive's one VERDICT line, its last, so the writer has finished before grep can exit (an accepted gate fixture)
 validation/scripts/gate/fixtures/walk-owner-seed-rows.sh	$out	matches the drive's one VERDICT line, its last, so the writer has finished before grep can exit (an accepted gate fixture)
 validation/scripts/gate/fixtures/walk-owner-seed-wait-bound.sh	$out	matches the drive's one VERDICT line, its last, so the writer has finished before grep can exit (an accepted gate fixture)

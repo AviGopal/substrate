@@ -1168,6 +1168,48 @@ close_passed_regressions() {
     | select(.status == "open" and ((.gap_id // "") | startswith("pull-sync-test-regression-")))' 2>/dev/null)"
   return 0
 }
+close_converged_divergence_gaps() {
+  local gaps g id v d head remote
+  command -v jq >/dev/null 2>&1 || return 0
+  gaps="$(dev_resolve '{"impulse":{"pointer":{"type":"record_read","shape":"gap","stored":true}}}' --max-time 30 2>/dev/null \
+    | jq -c 'if type == "array" then . elif (.content | type) == "array" then .content else error("no rows") end' 2>/dev/null)"
+  [ -n "$gaps" ] || { log "divergence close: records unreadable; nothing written"; return 0; }
+  while IFS= read -r g; do
+    [ -n "$g" ] || continue
+    id="$(printf '%s' "$g" | jq -r '.gap_id')"
+    case "$id" in
+      pull-sync-diverged-super-repo)
+        [ -d "${SUPER_DIR:-}/.git" ] || continue
+        head="$(git -C "$SUPER_DIR" rev-parse HEAD 2>/dev/null || true)"
+        remote="$(git -C "$SUPER_DIR" rev-parse "origin/$BRANCH" 2>/dev/null || true)"
+        [ -n "$head" ] && [ "$head" = "$remote" ] || continue
+        ;;
+      pull-sync-diverged-*)
+        v="${id#pull-sync-diverged-}"
+        d="${CLONE_DIR:-}/$v"
+        [ -n "$v" ] && [ -d "$d/.git" ] || continue
+        head="$(git -C "$d" rev-parse HEAD 2>/dev/null || true)"
+        remote="$(git -C "$d" rev-parse "origin/$BRANCH" 2>/dev/null || true)"
+        [ -n "$head" ] && [ "$head" = "$remote" ] || continue
+        ;;
+      pull-sync-uncommitted-glue-*)
+        [ -d "${SUPER_DIR:-}/.git" ] || continue
+        git -C "$SUPER_DIR" rev-parse -q --verify "origin/$BRANCH" >/dev/null 2>&1 || continue
+        [ -z "$(git -C "$SUPER_DIR" rev-list "origin/$BRANCH..HEAD" -- scripts/substrate 2>/dev/null)" ] || continue
+        git -C "$SUPER_DIR" diff --quiet HEAD -- scripts/substrate 2>/dev/null || continue
+        [ -z "$(git -C "$SUPER_DIR" ls-files --others --exclude-standard -- scripts/substrate 2>/dev/null)" ] || continue
+        ;;
+      *) continue ;;
+    esac
+    emit_gap_checked "$(jq -n -c --arg id "$id" --arg br "$BRANCH" \
+      '{impulse:{pointer:{type:"substrateGap_write",gap:{id:$id,category:"source_divergence",source:"substrate_detected",status:"closed",closed_reason:"converged_to_origin",
+        summary:("pull-sync: " + $id + " converged cleanly with origin/" + $br + ".")}}}}' 2>/dev/null)"
+    if [ "$?" = 0 ]; then log "divergence close: $id closed (converged to origin/$BRANCH)"
+    else log "divergence close: $id converged, but the closed row was NOT written; tried again next tick"; fi
+  done <<< "$(printf '%s' "$gaps" | jq -c 'map(select(.shape == "gap" and .role == "detector")) | group_by(.gap_id)[] | (sort_by(.seq) | last)
+    | select(.status == "open" and (((.gap_id // "") | startswith("pull-sync-diverged-")) or ((.gap_id // "") | startswith("pull-sync-uncommitted-glue-"))))' 2>/dev/null)"
+  return 0
+}
 walk_trees_check() {
   local max="${1:-50}" k="${2:-3}" dir="${WALK_TREES_DIR:-/workspace/git/walk-trees}" n=0 d id="pull-sync-walk-trees-unreclaimed"
   local counts="${TEST_BASELINE_DIR:-/workspace/.test-baseline}/walk-trees.counts" st
@@ -4364,6 +4406,7 @@ if [ "$gleft" -ge 200 ]; then FAILTEST_GEN_DEADLINE=$(( $(date +%s) + gleft )) c
 carry_gap_repo || true
 carry_infra_gaps || true
 close_passed_regressions || true
+close_converged_divergence_gaps || true
 walk_trees_check 50 3 || true
 grade_check || true
 while IFS='|' read -r sl_v sl_h sl_d sl_g; do

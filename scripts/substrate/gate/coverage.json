@@ -1971,7 +1971,7 @@
     },
     "/usr/local/bin/substrate-pull-sync": {
       "src": "scripts/substrate/substrate-pull-sync.sh",
-      "src_blob": "aa3441db934208b39b462153035f3b6ba0a975df",
+      "src_blob": "2497b1aac11710f0cf2b3918bcdbc2f31808128c",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -1980,7 +1980,7 @@
       "evidence": {
         "accepted": "ac413feeaa16e68dde1a169a9d7748fd28d95ce8",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "2a026e6ef9ffcf06d221a4903d8f0d4d54f95d88"
+        "mutated_blob": "8155446fb6d4b9417727130cd97f43d93cc1d69c"
       }
     },
     "/usr/local/bin/substrate-ready": {
@@ -2181,7 +2181,7 @@
     },
     "/usr/local/share/substrate/active-scripts/vessels.inventory.json": {
       "src": "scripts/substrate/vessels.inventory.json",
-      "src_blob": "bdeedc4a8f3c0b29910b4582fa80a50e3df835f4",
+      "src_blob": "8ba403ef5441480dbe22e9e4380cd8c954aca5fc",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2286,7 +2286,7 @@
     },
     "/usr/local/share/substrate/vessels.inventory.json": {
       "src": "scripts/substrate/vessels.inventory.json",
-      "src_blob": "bdeedc4a8f3c0b29910b4582fa80a50e3df835f4",
+      "src_blob": "8ba403ef5441480dbe22e9e4380cd8c954aca5fc",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2441,34 +2441,32 @@
     },
     "/usr/local/share/substrate/active-scripts/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "ed3dc4838d89aecc89c6c63aa73482fb1ed0b996",
+      "src_blob": "6c3f038022aef0fdc539a2ffaa4dd0761f584bc8",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
         "walk-owner-seed-rows.sh",
-        "walk-owner-seed-repositories.sh",
-        "walk-owner-seed-clone-repo.sh"
+        "walk-owner-seed-repositories.sh"
       ],
       "evidence": {
-        "accepted": "claimed by hand with walk-owner-seed-rows.sh, walk-owner-seed-repositories.sh and walk-owner-seed-clone-repo.sh; earned by image-coverage-map.check.sh",
+        "accepted": "claimed by hand with walk-owner-seed-rows.sh and walk-owner-seed-repositories.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "77b382928748ee5e9e5c682447012989ba76eb0d"
+        "mutated_blob": "6fdbcd429d0f7cfcbaa309b8b0fab1ecce993240"
       }
     },
     "/vessels/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "ed3dc4838d89aecc89c6c63aa73482fb1ed0b996",
+      "src_blob": "6c3f038022aef0fdc539a2ffaa4dd0761f584bc8",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
         "walk-owner-seed-rows.sh",
-        "walk-owner-seed-repositories.sh",
-        "walk-owner-seed-clone-repo.sh"
+        "walk-owner-seed-repositories.sh"
       ],
       "evidence": {
-        "accepted": "claimed by hand with walk-owner-seed-rows.sh, walk-owner-seed-repositories.sh and walk-owner-seed-clone-repo.sh; earned by image-coverage-map.check.sh",
+        "accepted": "claimed by hand with walk-owner-seed-rows.sh and walk-owner-seed-repositories.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "77b382928748ee5e9e5c682447012989ba76eb0d"
+        "mutated_blob": "6fdbcd429d0f7cfcbaa309b8b0fab1ecce993240"
       }
     },
     "/usr/lib/systemd/system/records-vessel.service.d/50-restart-with-deps.conf": {

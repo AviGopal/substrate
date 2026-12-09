@@ -81,9 +81,9 @@ leg(channels.length === 2 && channels.every((c) => Array.isArray(c.calls) && c.c
 const text = JSON.stringify(rows);
 leg(!/endpoint/.test(text) && !/https?:\/\//.test(text), "no written row holds an address");
 const targets = new Set(of("shape_schema").map((r) => r.target));
-leg(["answer", "outcome", "request", "due", "activity_template"].every((t) => targets.has(t)), `shape_schema targets (got ${[...targets].join(",")})`);
-const due = of("shape_schema").find((r) => r.target === "due");
-leg(JSON.stringify(due?.schema?.required) === JSON.stringify(["at"]), "the due schema requires at");
+leg(["answer", "request", "land_verdict"].every((t) => targets.has(t)), `shape_schema targets (got ${[...targets].join(",")})`);
+leg(of("activity_template").length === 0 && !targets.has("activity_template") && !targets.has("change_wanted") && !targets.has("due") && !targets.has("outcome"), "zero bootstrap activity_template or workflow choreography schemas");
+leg(of("rhythm").some((r) => typeof r.target === "string" && r.target !== "stall"), "leaf rhythm { target } rows present");
 leg(of("arm").some((r) => r.vessel_id === "walk-vessel" && r.arm === "treated"), "the walk's arm row: walk-vessel, treated");
 leg(of("vessel_key").length === 0, "no vessel_key row");
 const before = rows.length;

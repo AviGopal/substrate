@@ -49,10 +49,6 @@
       "roles": [
         "hub",
         "autonomy"
-      ],
-      "vessels": [
-        "runtime-drift.service",
-        "runtime-drift.timer"
       ]
     },
     "hub-minimal": {
@@ -142,7 +138,7 @@
       "core": true
     },
     {
-      "_comment": "Role 'models', not 'compute'. The four llm-* units SERVE models; everything else under compute CONSUMES them through discovery. Bundled together, no role expression could say 'run work here, resolve models on the hub' — which is precisely what a spoke is, so every spoke enabled its own arms and the arms ran wherever a provider key happened to be persisted. Still 'core': a substrate that serves models must have this answering, and substrate-ready reports a unit that is neither enabled nor active as SKIPPED rather than down, so a spoke without the models role stays green. This is the shared BASE resolver on its own port. The per-model arms are rendered at boot from llm-arms.json as llm-<id>, are not inventory-named, and are governed by the entrypoint's arm pass; the static llm-resolver-{google,haiku,opus} siblings that once sat here were deleted because they duplicated those arms on the same ports.",
+      "_comment": "Role 'models', not 'compute'. The four llm-* units SERVE models; everything else under compute CONSUMES them through discovery. Bundled together, no role expression could say 'run work here, resolve models on the hub' \u2014 which is precisely what a spoke is, so every spoke enabled its own arms and the arms ran wherever a provider key happened to be persisted. Still 'core': a substrate that serves models must have this answering, and substrate-ready reports a unit that is neither enabled nor active as SKIPPED rather than down, so a spoke without the models role stays green. This is the shared BASE resolver on its own port. The per-model arms are rendered at boot from llm-arms.json as llm-<id>, are not inventory-named, and are governed by the entrypoint's arm pass; the static llm-resolver-{google,haiku,opus} siblings that once sat here were deleted because they duplicated those arms on the same ports.",
       "unit": "llm-resolver-vessel.service",
       "role": "models",
       "repo": "llm-resolver-vessel",
@@ -178,7 +174,7 @@
     },
     {
       "unit": "relevance-sink-vessel.service",
-      "_comment": "role=store, NOT compute: this vessel is After=surrealdb.service and writes impulse_relevance_metrics to SurrealDB directly (src/index.ts:19-38), unlike every other compute vessel which reaches its data through a resolver. Under role=compute it was selected by the spoke group, which includes compute and excludes store — so on a federated spoke it started, registered, reported healthy, and every write it made failed silently against a datastore that was not there.",
+      "_comment": "role=store, NOT compute: this vessel is After=surrealdb.service and writes impulse_relevance_metrics to SurrealDB directly (src/index.ts:19-38), unlike every other compute vessel which reaches its data through a resolver. Under role=compute it was selected by the spoke group, which includes compute and excludes store \u2014 so on a federated spoke it started, registered, reported healthy, and every write it made failed silently against a datastore that was not there.",
       "role": "store",
       "repo": "relevance-sink-vessel",
       "retired": true
@@ -191,7 +187,7 @@
       "retired": true
     },
     {
-      "_comment": "The .service is the unit that actually runs the selection loop; the .timer above only pokes it. apply-inventory.sh masks by exact unit name, so listing only the .timer left boredom-vessel.service ungoverned by role selection — it ran on a hub whose role group excludes compute, where its only dispatch conduit (light-dispatch-vessel.service, compute, correctly masked) was absent. Every dispatch then failed to connect, and the connect-error path records a FAILURE OUTCOME per template, so infrastructure absence was written into the shared learning store as arm quality. Both units must carry the same role.",
+      "_comment": "The .service is the unit that actually runs the selection loop; the .timer above only pokes it. apply-inventory.sh masks by exact unit name, so listing only the .timer left boredom-vessel.service ungoverned by role selection \u2014 it ran on a hub whose role group excludes compute, where its only dispatch conduit (light-dispatch-vessel.service, compute, correctly masked) was absent. Every dispatch then failed to connect, and the connect-error path records a FAILURE OUTCOME per template, so infrastructure absence was written into the shared learning store as arm quality. Both units must carry the same role.",
       "unit": "boredom-vessel.service",
       "role": "compute",
       "repo": "boredom-vessel",
@@ -201,7 +197,7 @@
       "unit": "stateful-ui-vessel.service",
       "role": "ui",
       "repo": "stateful-ui-vessel",
-      "health_port": 8270
+      "retired": true
     },
     {
       "unit": "human-surface-vessel.service",
@@ -285,19 +281,23 @@
     },
     {
       "unit": "model-reality-audit.timer",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "observe-orthogonal-refresh.timer",
-      "role": "autonomy"
+      "role": "autonomy",
+      "retired": true
     },
     {
       "unit": "spectral-gap.timer",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "runtime-drift.timer",
-      "role": "compute"
+      "role": "compute",
+      "retired": true
     },
     {
       "unit": "autonomy-metrics.timer",
@@ -311,11 +311,13 @@
     },
     {
       "unit": "self-repair-operational.timer",
-      "role": "infra"
+      "role": "infra",
+      "retired": true
     },
     {
       "unit": "auto-describe-resolvers.timer",
-      "role": "autonomy"
+      "role": "autonomy",
+      "retired": true
     },
     {
       "unit": "surgical-gap-scan.timer",
@@ -328,21 +330,25 @@
       "retired": true
     },
     {
-      "_comment": "Below: 28 units that shipped in the image but were absent from this file, so apply-inventory could not disable them in ANY role — a UI-only container ran three LLM resolvers because of exactly this. Naming them here is what makes a role or profile mean something. Timer+service pairs list both: the service is what a stray `systemctl start` reaches.",
+      "_comment": "Below: 28 units that shipped in the image but were absent from this file, so apply-inventory could not disable them in ANY role \u2014 a UI-only container ran three LLM resolvers because of exactly this. Naming them here is what makes a role or profile mean something. Timer+service pairs list both: the service is what a stray `systemctl start` reaches.",
       "unit": "coherence-metric.timer",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "coherence-metric.service",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "coherence-recover.timer",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "coherence-recover.service",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "efficiency-failure-tick.timer",
@@ -366,19 +372,23 @@
     },
     {
       "unit": "self-development-trend.timer",
-      "role": "infra"
+      "role": "infra",
+      "retired": true
     },
     {
       "unit": "self-development-trend.service",
-      "role": "infra"
+      "role": "infra",
+      "retired": true
     },
     {
       "unit": "typecheck-scenario-gen.timer",
-      "role": "autonomy"
+      "role": "autonomy",
+      "retired": true
     },
     {
       "unit": "typecheck-scenario-gen.service",
-      "role": "autonomy"
+      "role": "autonomy",
+      "retired": true
     },
     {
       "unit": "memory-budget-check.timer",
@@ -484,19 +494,23 @@
     },
     {
       "unit": "compose-drift.timer",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "compose-drift.service",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "validator-liveness.timer",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "validator-liveness.service",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "trace-store-health-check.timer",
@@ -523,9 +537,10 @@
       "repo": "obsidian-vessel"
     },
     {
-      "_comment": "Below: the .service half of timer-driven units whose .timer was already listed. Governed in EFFECT today (mask the timer and nothing schedules them), but not by name — so a stray `systemctl start <unit>` reaches a unit no role selected. Roles here are copied from each unit's own timer, never guessed, so a role that selects the timer selects the service with it.",
+      "_comment": "Below: the .service half of timer-driven units whose .timer was already listed. Governed in EFFECT today (mask the timer and nothing schedules them), but not by name \u2014 so a stray `systemctl start <unit>` reaches a unit no role selected. Roles here are copied from each unit's own timer, never guessed, so a role that selects the timer selects the service with it.",
       "unit": "auto-describe-resolvers.service",
-      "role": "autonomy"
+      "role": "autonomy",
+      "retired": true
     },
     {
       "unit": "autonomy-metrics.service",
@@ -554,11 +569,13 @@
     },
     {
       "unit": "model-reality-audit.service",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "observe-orthogonal-refresh.service",
-      "role": "autonomy"
+      "role": "autonomy",
+      "retired": true
     },
     {
       "unit": "obsidian-collaborate.service",
@@ -576,15 +593,18 @@
     },
     {
       "unit": "self-repair-operational.service",
-      "role": "infra"
+      "role": "infra",
+      "retired": true
     },
     {
       "unit": "runtime-drift.service",
-      "role": "compute"
+      "role": "compute",
+      "retired": true
     },
     {
       "unit": "spectral-gap.service",
-      "role": "store"
+      "role": "store",
+      "retired": true
     },
     {
       "unit": "substrate-pull-sync.service",

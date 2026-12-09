@@ -105,23 +105,23 @@ async function ensureReplacing(row: Row, where: Row, priors: Row[], label: strin
 const JSON_ONLY = "Reply with only the JSON object: no prose, no code fence.";
 const USES = { type: "array", items: { type: "string", "x-shown": "drop" } };
 const USES_WORDS = "uses lists the id of each row you were shown that this relies on, and only those: each row's own top-level id, never an id written inside one of its fields, nor a row named only in not_shown_whole or named_not_shown, nor a row a read returned that does not name one of your inputs. An id that names no row you were shown is left out and passes no credit.";
-const WHO_ANSWERS = "You are one step of the walk. Batch 1 to 6 calls in calls ([{shape, pointer}]) from reads shape_inputs, chaining earlier outputs with {{ calls.0.output.<field> }} (e.g. git_worktree + fs_read using {{ calls.0.output.cwd }}/..., or fs_edit + fs_write + bounded_shell + git_commit + git_diff; reuse an existing gitWorktree row's exact cwd unless clone_behind, then pass from_cwd to git_worktree; never guess /workspace/git/walk-trees/<repo> without its suffix, and never put git_land in the same batch as fs_edit/fs_write/git_commit because git_land requires land_verdict r:1 on gitDiff first); while a needed tool has not succeeded, saying you cannot act is false.";
-const ROUTE_WORDS = "Choose the next calls that advance the ask, unless a failure or refused row names something to read or fix first; then read or fix exactly that.";
 const DIFF_CUT_WORDS = "the gitDiff row's own truncated is true (the one beside its diff, not one inside its typecheck, check or suite), because then you were not shown the whole change; a truncated inside a run says only that the run's output was cut at its bound, and decides nothing by itself";
 
 function buildSchemas(): Row[] {
   const requestBase: Row = {
     target: "request",
-    description: `${WHO_ANSWERS} ${ROUTE_WORDS} Plan the next 1 to 6 calls toward what is asked in calls ([{shape, pointer}]), or {"none": "<why>"} if done. Every call's shape must be in reads shape_inputs and its pointer must fill required fields. An ask that changes code is done only when a hop shows git_land ended. For an open gap, reuse an existing gitWorktree row's exact cwd from context (or clone its repo first with git_worktree and chain {{ calls.0.output.cwd }}/...), never a repos/ or unsuffixed walk-trees/<repo> path; end code-change batches at git_diff (git_land chains automatically after land_verdict r:1); edit where meta.edit_site or meta.sources names, never the check's test file (for operational gaps with no test file, add or update a [MUST-FAIL] *.test.* alongside source edits). Call conceptSearch before non-trivial edits when priors are missing: treat docSection, vessel_construction_pattern and impulse_activity_pattern as required idioms and rejected_approach as forbidden. ${USES_WORDS} ${JSON_ONLY}`,
+    description: `Choose the next single call pointer ({type, ...}) from reads shape_inputs to advance what is asked — or inspect and adapt after a failure, outcome with r=0, or mismatch — or {"none": "<why>"} when no further call is needed. ${USES_WORDS} ${JSON_ONLY}`,
     context_budget: 163840, reads_budget: 16384,
     rank_context: true,
     schema: {
       type: "object",
-      anyOf: [{ required: ["calls"] }, { required: ["none"] }],
+      anyOf: [{ required: ["pointer"] }, { required: ["none"] }],
       properties: {
-        calls: {
-          type: "array", minItems: 1, maxItems: 6,
-          items: { type: "object", required: ["shape", "pointer"], properties: { shape: { type: "string", "x-shape-in": { read: "shapeDescriptions", keys_of: "content.shape_inputs" } }, pointer: { type: "object" } } },
+        pointer: {
+          type: "object",
+          required: ["type"],
+          properties: { type: { type: "string", minLength: 1 } },
+          additionalProperties: true,
         },
         none: { type: "string", minLength: 1 },
         uses: USES,
@@ -129,25 +129,9 @@ function buildSchemas(): Row[] {
     },
     inputs: [{ shape: "world_changed", ask: true }],
     context: [
-      { shape: "gitWorktree", latest_by: "repo", keep: true },
-      { shape: "change_wanted", latest_by: "repo", keep: true },
-      { shape: "gitDiff", latest_by: "shape", where: { role: "walk" }, whole: true, keep: true, covers: { shape: "hop", on: "call_id" } },
-      { shape: "land_verdict", latest_by: "tree", where: { role: "described" }, keep: true },
-      { shape: "gitCommitResult", latest_by: "shape", keep: true },
-      { shape: "gitStatus", latest_by: "shape", keep: true, covers: { shape: "hop", on: "call_id" } },
-      { shape: "fileEditResult", latest_by: "path", keep: true },
-      { shape: "fileWriteResult", latest_by: "path", keep: true },
-      { shape: "failure", where: { call: "fs_edit" }, latest_by: "path", whole: true, keep: true },
-      { shape: "targetDescriptor", latest_by: "target", keep: true, covers: { shape: "hop", on: "call_id" } },
-      { shape: "probeObservation", latest_by: "target", keep: true, covers: { shape: "hop", on: "call_id" } },
-      { shape: "boundShape", latest_by: "target", keep: true },
-      { shape: "capabilityObservation", latest_by: "served", keep: true },
-      { shape: "uiViewState", latest_by: "region", keep: true },
-      { shape: "boundedShellResult", latest_by: "call_id", keep: true, covers: { shape: "hop", on: "call_id" } },
-      { shape: "fileContent", whole: true, latest_by: "path", keep: true, covers: { shape: "hop", on: "call_id" } },
-      "hop", "answer", "outcome", "failure",
-      { shape: "walkTreesReclaim", latest_by: "shape", keep: true },
-      { shape: "posteriorDriftReport", latest_by: "shape", keep: true },
+      { answers_a_call: true, keep: true },
+      { shape: "repository", latest_by: "repo", keep: true },
+      "answer", "outcome", "hop", "failure",
       { shape: "infra_window", latest_by: "window_id" },
     ],
     keep_share: 0.75,
@@ -172,39 +156,21 @@ function buildSchemas(): Row[] {
   return [
     {
       target: "answer",
-      description: `${WHO_ANSWERS} ${ROUTE_WORDS} Answer what world_changed asks. An ask that changes something is done only when a hop shows git_land ended; until then say what you will do next, never that it was done. ${USES_WORDS} ${JSON_ONLY}`,
+      description: `Answer what world_changed asks from the shown episode impulses. Report only observed results and cite used row ids. ${USES_WORDS} ${JSON_ONLY}`,
       schema: {
         type: "object", required: ["text"],
         properties: {
           text: { type: "string", minLength: 1 }, uses: USES,
-          next_act: { type: "object", required: ["tool", "target"], description: "Optional promise of the next call toward an unlanded change; graded by what happens next.", properties: { tool: { type: "string", minLength: 1 }, target: { type: "string", minLength: 1 } } },
+          next_act: { type: "object", required: ["tool", "target"], description: "Optional promise of the next call toward an uncompleted ask.", properties: { tool: { type: "string", minLength: 1 }, target: { type: "string", minLength: 1 } } },
         },
       },
       inputs: ["world_changed"],
-      context: [{ shape: "hop", join: { on: "call_id", take: ["pointer_type"] } }, { shape: "fileContent", whole: true, latest_by: "path", covers: { shape: "hop", on: "call_id" } }, { shape: "failure", where: { kind: "skip" }, latest_by: "request_ref", keep: true }],
-      keep_share: 0.25,
-    },
-    {
-      target: "outcome",
-      evidence: [{ shape: "answer", deferred_by: "next_act" }],
-      description: `Grade how the world_changed request went. If reads lists a lapsed due row for this request, r is 0 with that due id in evidence_refs. Else grade the answer: r is 1 when correct and complete, 0 when not or when claiming a change with no ended git_land hop. event_ref is the world_changed id. ${JSON_ONLY}`,
-      schema: { type: "object", required: ["event_ref", "r", "evidence_refs"], properties: { event_ref: { type: "string", minLength: 1 }, r: { enum: [0, 1] }, evidence_refs: { type: "array", minItems: 1, items: { type: "string", "x-shown": true } } } },
-      inputs: ["world_changed"],
-      context: ["answer", "due", { shape: "hop", where: { phase: "ended", kind: ["call", "run"] }, join: { on: "call_id", take: ["pointer_type"] } }, { shape: "failure", where: { refused: "schema" } }],
-      keep_share: 0.25,
-      reads: [{ type: "record_lapsed", deadline_shape: "due", answer_shape: "answer", asks: { "x-inputs": true } }],
+      context: [{ answers_a_call: true, keep: true }, "answer", "outcome", "hop", "failure"],
+      keep_share: 0.5,
+      rank_context: true,
     },
     requestBase,
     { ...requestBase, variant: "gap", inputs: ["gap"] },
-    {
-      target: "due",
-      description: `Deadline duration in ms (within_ms: 60000 to 86400000) for the person to see and grade the result; at may be 0 (records sets at from its clock). ${JSON_ONLY}`,
-      schema: { type: "object", required: ["at"], properties: { at: { type: "number" }, within_ms: { type: "number", minimum: 60000, maximum: 86400000 } } },
-      inputs: ["world_changed"],
-      context: [{ shape: "outcome", latest_by: "role", keep: true }, { shape: "answer", latest_by: "shape", keep: true }, { shape: "failure", where: { kind: "skip" }, latest_by: "request_ref" }, { shape: "hop", where: { phase: "ended", kind: ["call", "run"] }, join: { on: "call_id", take: ["pointer_type"] } }],
-      keep_share: 0.25,
-      reads: [{ type: "record_read", shape: "outcome", where: { role: "person" } }, { type: "record_lapsed", deadline_shape: "due", answer_shape: "answer", asks: { "x-inputs": true } }],
-    },
     landBase,
     {
       ...landBase, variant: "gap",
@@ -212,42 +178,31 @@ function buildSchemas(): Row[] {
       description: `Whether gitDiff fixes the gap's failing check without touching unrelated code: r is 0 when ${DIFF_CUT_WORDS}, typecheck failed, suite ran and failed (suite.passed false), or check did not pass. Copy repo, tree, typecheck_ran from gitDiff. ${USES_WORDS} ${JSON_ONLY}`,
     },
     {
-      // Minimal unoffered stub (A5): deterministic trace_compile replaces LLM template drafting.
-      target: "activity_template",
-      description: `Owner-seeded activity template schema (compiled deterministically by trace_compile). ${JSON_ONLY}`,
-      schema: { type: "object", required: ["sig", "calls"], properties: { sig: { type: "object", required: ["in", "out"], properties: { in: { type: "array", items: { type: "string" } }, out: { type: "array", items: { type: "string" } } } }, calls: { type: "array", minItems: 1, items: { type: "object", required: ["shape"], properties: { shape: { type: "string" }, pointer: { type: "object" } } } } } },
-      inputs: [{ shape: "owner_template_seed" }],
-    },
-    {
-      target: "change_wanted",
-      description: `Whether world_changed asks for a change to files in a repository (wanted true) or not (wanted false). repo is the repository row's repo it is about, or super when it is about the super-repo itself (its scripts, docs or configuration); a change wanted with no repo opens no clone. ${JSON_ONLY}`,
-      schema: { type: "object", required: ["wanted"], properties: { wanted: { type: "boolean" }, what: { type: "string" }, repo: { type: ["string", "null"] } }, if: { properties: { wanted: { const: true } }, required: ["wanted"] }, then: { required: ["repo"], properties: { repo: { type: "string", minLength: 1 } } } },
-      inputs: ["world_changed"],
-      context: [{ shape: "repository", latest_by: "repo" }, { shape: "failure", where: { refused: "schema" } }],
-    },
-    {
-      target: "change_wanted", variant: "gap",
-      description: `Where the change for an unlocalized gap (localized false) belongs, from codeSearchResult and call answers: wanted true with repo and edit_site (repos/<repo>/..., never the test file) and evidence_refs; or wanted false with why. why is at most ${WHY_MAX} characters. ${USES_WORDS} ${JSON_ONLY}`,
-      schema: { type: "object", required: ["wanted", "evidence_refs"], properties: { wanted: { type: "boolean" }, repo: { type: ["string", "null"] }, edit_site: { type: "string", pattern: "^repos/[^/]+/.+" }, why: { type: "string", minLength: 1, maxLength: WHY_MAX }, evidence_refs: { type: "array", minItems: 1, items: { type: "string", "x-shown": true } }, uses: USES }, if: { properties: { wanted: { const: true } }, required: ["wanted"] }, then: { required: ["repo", "edit_site"], properties: { repo: { type: "string", minLength: 1 } } }, else: { required: ["why"] } },
-      inputs: [{ shape: "gap", latest_by: "gap_id", where: { localized: false } }, { shape: "codeSearchResult", latest_by: "shape" }],
-      context: ["hop", { shape: "fileContent", whole: true, latest_by: "path", keep: true }, { shape: "change_wanted", keep: true }, { shape: "land_verdict", latest_by: "tree", where: { r: 0, role: "described" }, keep: true }, { shape: "failure", where: { refused: "schema" } }],
-      keep_share: 0.25,
-    },
-    {
-      target: "change_wanted", variant: "unscoped",
-      description: `For an open gap naming no repo, judge from the gap, repository rows, and call answers whether fixing it wants a repository change (wanted true, repo from repository rows or super, what) or not (wanted false, why). a change wanted with no repo opens no clone. why is at most ${WHY_MAX} characters. ${USES_WORDS} ${JSON_ONLY}`,
-      schema: { type: "object", required: ["wanted"], properties: { wanted: { type: "boolean" }, what: { type: "string" }, repo: { type: ["string", "null"] }, why: { type: "string", minLength: 1, maxLength: WHY_MAX }, uses: USES }, if: { properties: { wanted: { const: true } }, required: ["wanted"] }, then: { required: ["repo"], properties: { repo: { type: "string", minLength: 1 } } }, else: { required: ["why"] } },
-      inputs: [{ shape: "gap", latest_by: "gap_id", where: { status: "open", repo: null } }],
-      context: [{ shape: "repository", latest_by: "repo", keep: true }, { shape: "fileContent", whole: true, latest_by: "path", keep: true }, { shape: "change_wanted", keep: true }, { shape: "failure", where: { refused: "schema" } }],
-      keep_share: 0.25, rank_context: true, context_budget: 98304,
-    },
-    {
-      target: "shape_schema", variant: "open",
-      description: `For an open topology_expansion gap, propose a novel non-constitutional intermediate data shape (target, description, schema, inputs, optional context). Never name a constitutional shape or declare ask: true. ${USES_WORDS} ${JSON_ONLY}`,
-      schema: { type: "object", "x-non-constitutional-target": true, required: ["target", "description", "schema", "inputs"], properties: { target: { type: "string", minLength: 1 }, variant: { type: "string" }, description: { type: "string", minLength: 1 }, schema: { type: "object" }, inputs: { type: "array", minItems: 1 }, context: { type: "array" }, uses: USES } },
+      target: "shape_schema",
+      variant: "open",
+      description: `For an open topology_expansion gap, coin ONE focused non-constitutional shape_schema (target, description, inputs, schema, and optional supersedes) capturing the recurring parameter coordinate that separates the gap's contrast.positive traces from its contrast.negative or misfiring traces. Rules: (1) Set inputs to [<input_shape>] (never set ask: true). (2) Define 1-2 flat optional scalar properties in schema.properties (do not put extracted properties in schema.required). (3) In description, state the structural condition under which this shape is realized in the input, instruct interpolation to copy literal values verbatim from the input without guessing or substituting values from other contexts, and leave this shape unemitted when that condition is absent. (4) When splitting an ambiguous existing coined shape named in the gap, set supersedes to that shape's target name. ${USES_WORDS} ${JSON_ONLY}`,
+      schema: {
+        type: "object",
+        "x-non-constitutional-target": true,
+        required: ["target", "description", "schema", "inputs"],
+        properties: {
+          target: { type: "string", pattern: "^[a-z][a-z0-9_]{2,63}$" },
+          description: { type: "string", minLength: 1 },
+          schema: { type: "object" },
+          inputs: { type: "array", minItems: 1 },
+          context: { type: "array" },
+          supersedes: { type: "string", pattern: "^[a-z][a-z0-9_]{2,63}$" },
+          uses: USES,
+        },
+      },
       inputs: [{ shape: "gap", latest_by: "gap_id", where: { status: "open", category: "topology_expansion" } }],
-      context: [{ shape: "shape_schema", latest_by: "target" }, { shape: "failure", where: { refused: "schema" } }],
-      keep_share: 0.25, reads: [{ type: "shapeDescriptions", declared: true }],
+      context: [
+        { shape: "shape_schema", latest_by: "target" },
+        "activity_template",
+        { shape: "failure", where: { refused: "schema" } },
+      ],
+      keep_share: 0.25,
+      reads: [{ type: "shapeDescriptions", declared: true }],
     },
   ];
 }
@@ -272,10 +227,8 @@ const repositoryRows = (inventory: unknown): Row[] => {
   });
 };
 
-async function seedStanding(callShape: string, outShape: string, everyRows: number): Promise<void> {
-  const id = await ensure({ shape: "activity_template", sig: { in: [], out: [outShape] }, calls: [{ shape: callShape, pointer: {} }] }, undefined, `activity_template ${callShape}`);
-  if (id === undefined) throw new Error(`activity_template ${callShape}: no id, rhythm not written`);
-  await ensure({ shape: "rhythm", template: id, every_rows: everyRows, weight: 8 }, { template: id }, `rhythm ${callShape}`);
+async function seedLeafRhythm(callShape: string, everyRows: number, everyMs?: number): Promise<void> {
+  await ensure({ shape: "rhythm", target: callShape, every_rows: everyRows, ...(everyMs !== undefined ? { every_ms: everyMs } : {}), weight: 8 }, { target: callShape }, `rhythm ${callShape}`);
 }
 
 async function seedPolicyOnce(): Promise<void> {
@@ -339,18 +292,23 @@ async function main(): Promise<void> {
   }
   const latestSchema = new Map<string, Row>();
   for (const r of await read("shape_schema")) if (r.role === undefined || r.role === OWNER) latestSchema.set(`${String(r.target)}|${String(r.variant ?? "")}`, r);
-  for (const [target, variant] of [["activity_template", "gap"], ["attempt_explanation", ""], ["attempt_explanation", "gap"]] as const) {
+  for (const [target, variant] of [
+    ["activity_template", ""], ["activity_template", "gap"], ["attempt_explanation", ""], ["attempt_explanation", "gap"],
+    ["outcome", ""], ["due", ""], ["change_wanted", ""], ["change_wanted", "gap"], ["change_wanted", "unscoped"],
+  ] as const) {
     const prev = latestSchema.get(`${target}|${variant}`), inp = prev?.inputs as Array<{ shape?: unknown }> | undefined;
-    if (prev && !(Array.isArray(inp) && inp[0]?.shape === "owner_template_seed")) {
-      const w = (await records("record_write", { row: { shape: "shape_schema", target, variant, description: "Retired Gen-1 schema.", schema: { type: "object" }, inputs: [{ shape: "owner_template_seed" }], input_refs: [] }, writer: OWNER, role: OWNER })) as Row;
+    if (prev && prev.retired !== true && !(Array.isArray(inp) && inp[0]?.shape === "owner_template_seed")) {
+      const w = (await records("record_write", { row: { shape: "shape_schema", target, variant, retired: true, description: "Retired bootstrap schema.", schema: { type: "object" }, inputs: [{ shape: "owner_template_seed" }], input_refs: [] }, writer: OWNER, role: OWNER })) as Row;
       console.log(`[walk-owner-seed] retire shape_schema ${target}${variant ? `/${variant}` : ""}: wrote ${w.id ?? ""}`);
     }
   }
-  await ensure({ shape: "requires", for: "git_worktree", needs: "change_wanted", where: { wanted: true, repo: { "x-pointer": "repo" } } }, { for: "git_worktree", needs: "change_wanted" }, "requires git_worktree change_wanted");
-  await ensure({ shape: "requires", for: "git_worktree", needs: "gap", where: { status: "open", repo: { "x-pointer": "repo" } }, latest_by: "gap_id" }, { for: "git_worktree", needs: "gap" }, "requires git_worktree gap");
-  const keepReq = new Set(["git_worktree|change_wanted", "git_worktree|gap"]), latestReq = new Map<string, Row>();
+  const latestReq = new Map<string, Row>();
   for (const r of await read("requires")) if ((r.role === undefined || r.role === OWNER) && typeof r.for === "string" && typeof r.needs === "string") latestReq.set(`${r.for}|${r.needs}`, r);
-  for (const [k, r] of latestReq) if (!keepReq.has(k) && r.retired !== true && (["walk_trees_reclaim|gap", "gap_recheck|gitLand"].includes(k) || JSON.stringify(r.where ?? {}).includes("x-latest"))) await ensure({ shape: "requires", for: r.for, needs: r.needs, retired: true }, { for: r.for, needs: r.needs }, `retire requires ${r.for} ${r.needs}`);
+  for (const [, r] of latestReq) if (r.retired !== true) await ensure({ shape: "requires", for: r.for, needs: r.needs, retired: true }, { for: r.for, needs: r.needs }, `retire requires ${r.for} ${r.needs}`);
+  const latestRhyTpl = new Map<string, Row>();
+  for (const r of await read("rhythm")) if ((r.role === undefined || r.role === OWNER) && typeof r.template === "string") latestRhyTpl.set(r.template, r);
+  for (const [tpl, r] of latestRhyTpl) if (r.retired !== true) await ensure({ shape: "rhythm", template: tpl, retired: true }, { template: tpl }, `retire rhythm template ${tpl}`);
+  for (const t of await read("activity_template")) if ((t.role === undefined || t.role === OWNER) && t.retired !== true) await ensure({ shape: "activity_template", sig: t.sig, calls: t.calls, retired: true }, undefined, `retire owner activity_template ${t.id ?? ""}`);
 
   const stallRule = (await read("stall_rule", {})).at(-1);
   if (typeof stallRule?.ends_after === "number" && typeof stallRule?.slice_hops === "number" && stallRule?.max_concurrent === 3) {
@@ -358,18 +316,18 @@ async function main(): Promise<void> {
   } else {
     await ensure({ shape: "stall_rule", after_rows: stallRule?.after_rows ?? SWEEP_ROWS, ends_after: typeof stallRule?.ends_after === "number" ? stallRule.ends_after : 3, slice_hops: typeof stallRule?.slice_hops === "number" ? stallRule.slice_hops : 8, max_concurrent: 3, ...(typeof stallRule?.no_path_weight === "number" ? { no_path_weight: stallRule.no_path_weight } : {}) }, {}, "stall_rule");
   }
-  await ensureAbsent({ shape: "rhythm", target: "stall", every_ms: 1_800_000 }, { target: "stall" }, "rhythm stall");
+  await ensure({ shape: "rhythm", target: "stall", every_ms: 1_800_000, retired: true }, { target: "stall" }, "rhythm stall");
   await ensure({ shape: "failure_rule", target: "walk_failure", min_count: 3, min_roots: 1, window_rows: 2000, quiet_rows: 2000, write: true }, { target: "walk_failure" }, "failure_rule walk_failure");
   await ensureReplacing({ shape: "suite_bound", suite_step_ms: 600_000 }, { role: OWNER }, [{ shape: "suite_bound", suite_step_ms: 330_000, repo: undefined }], "suite_bound");
 
-  await seedStanding("walk_trees_reclaim", "walkTreesReclaim", SWEEP_ROWS);
-  await seedStanding("walk_failure_detect", "walkFailureReport", 60);
-  await seedStanding("trace_compile", "traceCompileResult", 60);
-  await seedStanding("posterior_drift_check", "posteriorDriftReport", 60);
-  await seedStanding("target_watch", "watchState", 40);
-  await seedStanding("surface_watch", "surfaceWatchState", 40);
+  await seedLeafRhythm("walk_trees_reclaim", SWEEP_ROWS);
+  await seedLeafRhythm("walk_failure_detect", 60);
+  await seedLeafRhythm("trace_compile", 15);
+  await seedLeafRhythm("posterior_drift_check", 15);
+  await seedLeafRhythm("target_watch", 40, 60_000);
+  await seedLeafRhythm("surface_watch", 40, 60_000);
 
-  await ensure({ shape: "arm", vessel_id: "walk-vessel", arm: "treated", as_of_seq: MAX_SEQ }, { vessel_id: "walk-vessel" }, "arm walk-vessel");
+  await ensureAbsent({ shape: "arm", vessel_id: "walk-vessel", arm: "treated", as_of_seq: MAX_SEQ }, { vessel_id: "walk-vessel" }, "arm walk-vessel");
   await ensure({ shape: "shape_description", of: "gap", written_by_role: "detector", words: ["summary"], description: "A check a detector made failed (gap_id, status open|closed, category, severity, summary, repo, meta)." }, { of: "gap" }, "shape_description gap");
   for (const d of [
     { of: "world_changed", words: ["what"], description: "Something a person or the owner asked for (what)." },
@@ -381,7 +339,7 @@ async function main(): Promise<void> {
   await ensure({ shape: "credits", target: "selection", w_person: 1, w_lapse: 1, w_close: 1, gamma: 0.7, depth: 12, w_check: 0.5, w_use_win: 0.2, promise_window: 6, prior_count: 4, surprise_threshold: 1.5, surprise_decay: 0.5, durability_window_s: 3600 }, { target: "selection" }, "credits selection");
   await ensure({ shape: "credits", target: "root", half_life_s: 86400, unreached_after_s: 86400 }, { target: "root" }, "credits root");
   await ensure({ shape: "credits", target: "activity_template", offer_at: 2 }, { target: "activity_template" }, "credits activity_template");
-  await ensure({ shape: "credits", target: "stability", window_s: 3600 }, { target: "stability" }, "credits stability");
+  await ensure({ shape: "credits", target: "stability", window_s: 0 }, { target: "stability" }, "credits stability");
   await ensureAbsent({ shape: "prior", default: true, alpha0: 1, beta0: 1 }, { default: true }, "prior default");
   await ensure({ shape: "hold_fact", reason_prefix: "needs_localization", fact: { localized: false }, description: "Read needs_localization holds as facts (localized false)." }, { reason_prefix: "needs_localization" }, "hold_fact needs_localization");
   await ensure({ shape: "wait_bound", within_ms: 900_000 }, {}, "wait_bound");

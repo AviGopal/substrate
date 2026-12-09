@@ -81,12 +81,9 @@ declare -A NEEDS=(
   [write-containment-copies.test.ts]="repos/local-tools-vessel"
   [pull-sync-regression-evidence-feed.test.ts]="repos/local-tools-vessel"
   [walk-owner-seed-commit-before-check.test.ts]="repos/walk-vessel"
-  [walk-owner-seed-write-in-clone.test.ts]="repos/walk-vessel"
   [walk-owner-seed-commit-needs-edit.test.ts]="repos/walk-vessel"
   [walk-owner-seed-commit-after-diff.test.ts]="repos/walk-vessel"
-  [walk-owner-seed-failure-detector.test.ts]="repos/walk-vessel repos/local-tools-vessel"
-  [walk-owner-seed-attempt-explanation.test.ts]="repos/walk-vessel repos/described-shape-vessel"
-  [walk-owner-seed-gap-words.test.ts]="repos/human-surface-vessel"
+  [walk-owner-seed-suite-bound.test.ts]="repos/local-tools-vessel"
 )
 
 FAST=0; LIST=0; ROOT=""; LOG_DIR=""; GAP_STORE=""

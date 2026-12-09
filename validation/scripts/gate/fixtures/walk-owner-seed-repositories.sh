@@ -100,8 +100,8 @@ leg(first.code === 0, `the seeder exits 0 (exit ${first.code}: ${first.out.split
 const got = new Set(rows.filter((r) => r.shape === "repository").map((r) => r.repo));
 leg(got.size === want.size && [...want.keys()].every((k) => got.has(k)), `one repository row per repository the inventory names (want ${want.size}, got ${got.size})`);
 for (const [repo, e] of want) leg(agrees(repo, e), `the ${repo} row holds the inventory's units, roles and retired state, written owner`);
-const judge = rows.filter((r) => r.shape === "shape_schema" && r.target === "change_wanted" && String(r.variant ?? "") === "").at(-1);
-leg(!!judge && (judge.context ?? []).some((c: Row) => c?.shape === "repository" && c?.latest_by === "repo"), "the change_wanted schema shows the repository rows, latest per repo");
+const judge = rows.filter((r) => r.shape === "shape_schema" && r.target === "request" && String(r.variant ?? "") === "").at(-1);
+leg(!!judge && (judge.context ?? []).some((c: Row) => c?.shape === "repository" && c?.latest_by === "repo"), "the request schema shows the repository rows, latest per repo");
 const before = rows.length;
 const second = await run();
 leg(second.code === 0 && rows.length === before, `a second run writes nothing (wrote ${rows.length - before}, exit ${second.code})`);

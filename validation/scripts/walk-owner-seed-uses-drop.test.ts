@@ -43,7 +43,7 @@ const named = (rows: Row[]): string[] => rows.map((r) => `${r.target}/${r.varian
 describe("an unshown id in uses is left out, not refused, on every shape", () => {
   test("[MUST-FAIL] every schema's uses drops an id naming no row shown", () => {
     const uses = withField("uses")
-    expect(named(uses)).toEqual(["answer/", "change_wanted/gap", "change_wanted/unscoped", "land_verdict/", "land_verdict/gap", "request/", "request/gap", "shape_schema/open"].sort())
+    expect(named(uses)).toEqual(["answer/", "land_verdict/", "land_verdict/gap", "request/", "request/gap", "shape_schema/open"].sort())
     for (const r of uses) expect(r.schema.properties.uses).toEqual({ type: "array", items: { type: "string", "x-shown": "drop" } })
   })
   test("[MUST-FAIL] every schema with uses says which ids are a row's own, and that an unshown one is left out", () => {
@@ -53,10 +53,5 @@ describe("an unshown id in uses is left out, not refused, on every shape", () =>
       expect(r.description).toContain("nor a row a read returned that does not name one of your inputs")
       expect(r.description).toContain("An id that names no row you were shown is left out and passes no credit.")
     }
-  })
-  test("[GUARD] evidence_refs still refuses an id naming no row shown", () => {
-    const refs = withField("evidence_refs")
-    expect(refs.length).toBeGreaterThan(0)
-    for (const r of refs) expect(r.schema.properties.evidence_refs.items["x-shown"]).toBe(true)
   })
 })
