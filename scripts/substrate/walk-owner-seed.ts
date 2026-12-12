@@ -117,6 +117,7 @@ function buildSchemas(): Row[] {
       type: "object",
       anyOf: [{ required: ["pointer"] }, { required: ["none"] }],
       properties: {
+        why: { type: "string", description: "Brief 1-sentence reason for this step." },
         pointer: {
           type: "object",
           required: ["type"],
@@ -129,6 +130,10 @@ function buildSchemas(): Row[] {
     },
     inputs: [{ shape: "world_changed", ask: true }],
     context: [
+      { shape: "gitWorktree", latest_by: "repo", keep: true },
+      { shape: "uiViewState", latest_by: "region", keep: true },
+      { shape: "gitDiff", latest_by: "repo", keep: true },
+      { shape: "request", keep: true },
       { answers_a_call: true, keep: true },
       { shape: "repository", latest_by: "repo", keep: true },
       "answer", "outcome", "hop", "failure",
@@ -170,7 +175,7 @@ function buildSchemas(): Row[] {
       rank_context: true,
     },
     requestBase,
-    { ...requestBase, variant: "gap", inputs: ["gap"] },
+    { ...requestBase, variant: "gap", inputs: [{ shape: "gap", latest_by: "gap_id" }] },
     landBase,
     {
       ...landBase, variant: "gap",
@@ -316,7 +321,7 @@ async function main(): Promise<void> {
   } else {
     await ensure({ shape: "stall_rule", after_rows: stallRule?.after_rows ?? SWEEP_ROWS, ends_after: typeof stallRule?.ends_after === "number" ? stallRule.ends_after : 3, slice_hops: typeof stallRule?.slice_hops === "number" ? stallRule.slice_hops : 8, max_concurrent: 3, ...(typeof stallRule?.no_path_weight === "number" ? { no_path_weight: stallRule.no_path_weight } : {}) }, {}, "stall_rule");
   }
-  await ensure({ shape: "rhythm", target: "stall", every_ms: 1_800_000, retired: true }, { target: "stall" }, "rhythm stall");
+  await ensure({ shape: "rhythm", target: "stall", every_ms: 900_000, max_hops_without_progress: 24 }, { target: "stall" }, "rhythm stall");
   await ensure({ shape: "failure_rule", target: "walk_failure", min_count: 3, min_roots: 1, window_rows: 2000, quiet_rows: 2000, write: true }, { target: "walk_failure" }, "failure_rule walk_failure");
   await ensureReplacing({ shape: "suite_bound", suite_step_ms: 600_000 }, { role: OWNER }, [{ shape: "suite_bound", suite_step_ms: 330_000, repo: undefined }], "suite_bound");
 

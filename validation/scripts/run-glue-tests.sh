@@ -84,6 +84,7 @@ declare -A NEEDS=(
   [walk-owner-seed-commit-needs-edit.test.ts]="repos/walk-vessel"
   [walk-owner-seed-commit-after-diff.test.ts]="repos/walk-vessel"
   [walk-owner-seed-suite-bound.test.ts]="repos/local-tools-vessel"
+  [closed-loop-seams.test.ts]="repos/local-tools-vessel repos/walk-vessel repos/described-shape-vessel repos/records-vessel repos/human-surface-vessel"
 )
 
 FAST=0; LIST=0; ROOT=""; LOG_DIR=""; GAP_STORE=""

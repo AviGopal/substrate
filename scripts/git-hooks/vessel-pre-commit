@@ -150,11 +150,11 @@ for file in "${STAGED[@]}"; do
   ext="${base##*.}"
   ext_lower="${ext,,}"
 
-  # node_modules must never be committed.
-  if [[ "$file" == node_modules/* || "$file" == */node_modules/* ]]; then
+  # node_modules must never be committed (including bare worktree symlinks).
+  if [[ "$file" == "node_modules" || "$file" == */node_modules || "$file" == node_modules/* || "$file" == */node_modules/* ]]; then
     flag "$file" \
       "node_modules committed" \
-      "add node_modules/ to .gitignore; install with bun/npm/yarn at runtime"
+      "add node_modules (without trailing slash) to .gitignore; install with bun/npm/yarn at runtime"
     continue
   fi
 

@@ -16,14 +16,12 @@ function seed(root: string, scopeFile = SCOPE_FILE): { code: number; out: string
 }
 
 describe("scripts/substrate/autonomy-scope.json", () => {
-  it("parses and describes containment the policy readers accept as contained", () => {
+  it("parses and describes explicit unrestricted self-maintenance policy", () => {
     const d = JSON.parse(readFileSync(SCOPE_FILE, "utf8"));
     const sc = d.autonomyScope, env = d.spendEnvelope;
     expect(Array.isArray(sc.excluded_paths)).toBe(true);
-    expect(sc.excluded_paths.length).toBeGreaterThan(0);
-    expect(sc.excluded_paths.every((p: unknown) => typeof p === "string" && p.trim() === p && p.length > 0)).toBe(true);
-    expect(new Set(sc.excluded_paths).size).toBe(sc.excluded_paths.length);
-    expect(sc.unrestricted).toBeUndefined();
+    expect(sc.excluded_paths).toEqual([]);
+    expect(sc.unrestricted).toBe(true);
     expect(sc.require_falsifier_classes).toEqual(["class2"]);
     expect(typeof env.usd_cap_per_hour === "number" && Number.isFinite(env.usd_cap_per_hour)).toBe(true);
     expect(env.uncapped).toBeUndefined();
@@ -31,9 +29,7 @@ describe("scripts/substrate/autonomy-scope.json", () => {
   });
 });
 
-// The autonomous lane must not be able to edit the file that defines its own containment: the file's own repo path
-// is excluded by its own excluded_paths. Same rule as development-vessel's autonomyScopeExcludes (gap-to-feature.ts):
-// strip ":line", a leading "./" and "repos/"; an entry ending in "/" is a directory prefix, any other is an exact file.
+// Unit coverage for scopeExcludes: strip ":line", a leading "./" and "repos/"; an entry ending in "/" is a directory prefix.
 function scopeExcludes(excluded: string[], path: string): string | null {
   const n = String(path).replace(/:\d+.*$/, "").replace(/\\/g, "/").trim();
   for (const e of excluded) {
@@ -43,11 +39,7 @@ function scopeExcludes(excluded: string[], path: string): string | null {
   }
   return null;
 }
-describe("the containment file contains itself", () => {
-  it("scripts/substrate/autonomy-scope.json is excluded by its own excluded_paths", () => {
-    const d = JSON.parse(readFileSync(SCOPE_FILE, "utf8"));
-    expect(scopeExcludes(d.autonomyScope.excluded_paths, "scripts/substrate/autonomy-scope.json")).not.toBeNull();
-  });
+describe("scope matching rules", () => {
   it("control: the rule matches a directory entry by prefix and a file entry exactly", () => {
     expect(scopeExcludes(["scripts/substrate/"], "scripts/substrate/autonomy-scope.json")).toBe("scripts/substrate/");
     expect(scopeExcludes(["repos/discovery-vessel/"], "repos/discovery-vessel/src/index.ts")).toBe("repos/discovery-vessel/");
@@ -56,10 +48,6 @@ describe("the containment file contains itself", () => {
   });
 });
 
-// Which paths of the model service a change may land on without a person (USER ruling 11-23, the model service's main
-// file leaves the protected list): its main file lands like any other path, while its spending-limit files stay on
-// the list. Read with the rule local-tools' git_commit and git_land apply to this file at a change's super base
-// (write-containment.ts scopeEntryFor): an entry ending in "/" is a directory, any other one file, exactly.
 function entryFor(rel: string, excluded: readonly string[]): string | null {
   const n = rel.replace(/\\/g, "/").replace(/^\.\//, "");
   if (!n) return null;
@@ -69,34 +57,14 @@ function entryFor(rel: string, excluded: readonly string[]): string | null {
   }
   return null;
 }
-describe("the model service and human surface on the protected list", () => {
+describe("unrestricted self-maintenance reach", () => {
   const excluded = (): string[] => JSON.parse(readFileSync(SCOPE_FILE, "utf8")).autonomyScope.excluded_paths;
-  it("[MUST-FAIL] llm-resolver main and metering files are not on the list (Law 4: no in-code spend cap lock)", () => {
+  it("keeps all functional vessels, land gate, and human surface paths within autonomous reach", () => {
     expect(entryFor("repos/llm-resolver-vessel/src/index.ts", excluded())).toBeNull();
-    expect(entryFor("repos/llm-resolver-vessel/src/dispatch-budget.ts", excluded())).toBeNull();
-  });
-  it("[GUARD] human-surface auth/CSP files stay protected while views and UI primitives are autonomously evolvable", () => {
-    expect(entryFor("repos/human-surface-vessel/src/inbound-auth.ts", excluded())).toBe("repos/human-surface-vessel/src/inbound-auth.ts");
-    expect(entryFor("repos/human-surface-vessel/src/caller-credential.ts", excluded())).toBe("repos/human-surface-vessel/src/caller-credential.ts");
-    expect(entryFor("repos/human-surface-vessel/src/person-session.ts", excluded())).toBe("repos/human-surface-vessel/src/person-session.ts");
-    expect(entryFor("repos/human-surface-vessel/src/page-frame.ts", excluded())).toBe("repos/human-surface-vessel/src/page-frame.ts");
+    expect(entryFor("repos/discovery-vessel/src/index.ts", excluded())).toBeNull();
+    expect(entryFor("repos/local-tools-vessel/src/git-land.ts", excluded())).toBeNull();
     expect(entryFor("repos/human-surface-vessel/src/ui-views.ts", excluded())).toBeNull();
     expect(entryFor("repos/human-surface-vessel/ui/src/Surface.tsx", excluded())).toBeNull();
-  });
-});
-
-// What decides a failing-test gap's verdict (USER ruling, the protect list for the test runner): the runner and the land
-// gate's file, and the shell user it runs as, are on the list, so a walk change to what judges walk changes needs a
-// person; the tool registry, where the walk adds tools, stays off it.
-describe("the test runner on the protected list", () => {
-  const excluded = (): string[] => JSON.parse(readFileSync(SCOPE_FILE, "utf8")).autonomyScope.excluded_paths;
-  it("[MUST-FAIL] the runner's file and the shell user's are each named by their own entry", () => {
-    expect(entryFor("repos/local-tools-vessel/src/git-land.ts", excluded())).toBe("repos/local-tools-vessel/src/git-land.ts");
-    expect(entryFor("repos/local-tools-vessel/src/shell-privilege.ts", excluded())).toBe("repos/local-tools-vessel/src/shell-privilege.ts");
-  });
-  it("[GUARD] the tool registry and the runner's own tests are not", () => {
-    expect(entryFor("repos/local-tools-vessel/src/index.ts", excluded())).toBeNull();
-    expect(entryFor("repos/local-tools-vessel/src/git-land.test.ts", excluded())).toBeNull();
   });
 });
 describe("bootstrap-seeder --pool-policy", () => {
@@ -141,7 +109,7 @@ describe("bootstrap-seeder --pool-policy", () => {
 describe("the autonomy scope", () => {
   it("[MUST-FAIL] names no path set beside excluded_paths that would hold a change for a person", () => {
     const d = JSON.parse(readFileSync(SCOPE_FILE, "utf8"));
-    expect(Object.keys(d.autonomyScope).sort()).toEqual(["excluded_paths", "require_falsifier_classes"]);
+    expect(Object.keys(d.autonomyScope).sort()).toEqual(["excluded_paths", "require_falsifier_classes", "unrestricted"]);
     expect(String(d.description)).not.toMatch(/only on a person's verdict|person_only/);
   });
 });

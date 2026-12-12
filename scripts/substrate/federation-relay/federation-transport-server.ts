@@ -472,7 +472,7 @@ async function deadvertiseAtHub(gone: string[]): Promise<void> {
   console.log(`[fed-transport] hub-deadvertise (${results.length} rows) -> ${failed.length === 0 ? 'all ok' : 'FAILED ' + failed.join(', ')}`)
 }
 async function registerAtHub() {
-  if (!HUB_DISCOVERY) return
+  if (!HUB_DISCOVERY || SELF_MIRROR) return
   const liveCircuit = currentCircuit()
   if (!liveCircuit) {
     if (Date.now() - noCircuitWarnedAt >= NO_CIRCUIT_WARN_WINDOW_MS) {

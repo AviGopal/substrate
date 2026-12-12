@@ -2303,6 +2303,7 @@ owed_restart_settle() {
       echo "$head" > "$LAST_GOOD_DIR/$v"
       log "$v: owed-settle: healthy after the owed restart; last-good = ${head:0:10}"
     fi
+    declare -F restart_siblings >/dev/null 2>&1 && restart_siblings "$v" || true
     return 0
   fi
   OWED_HALT=1
@@ -3181,13 +3182,13 @@ for d in "${PASS_ORDER[@]}"; do
   if [ -n "$SUPPRESS_REATTEMPT" ] && [ "$LAST" = "$CLONE_HASH" ]; then
     TRUNCATED=""
     while IFS= read -r cf; do
-      rf="$RUNTIME_DIR/$v/${cf#"$CLONE_DIR/"}"
+      rf="$RUNTIME_DIR/$v/${cf#"$d/"}"
       [ -f "$rf" ] || continue
       cs=$(wc -c <"$cf" 2>/dev/null || echo 0)
       rs=$(wc -c <"$rf" 2>/dev/null || echo 0)
       if [ "$cs" -gt 1000 ] && [ $((rs * 10)) -lt "$cs" ]; then TRUNCATED="${rf#"$RUNTIME_DIR/"} ($rs vs $cs bytes)"; break; fi
     done <<EOF
-$(find "$CLONE_DIR/src" -name '*.ts' -type f 2>/dev/null)
+$(find "$d/src" -name '*.ts' -type f 2>/dev/null)
 EOF
     if [ -z "$TRUNCATED" ] && [ -z "$(ls "$AUTHORING_MARKER_DIR"/*-"$v".json 2>/dev/null)" ]; then
       RUNTIME_HASH="$(content_hash "$RUNTIME_DIR/$v" "$d")"
