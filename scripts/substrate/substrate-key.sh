@@ -15,6 +15,8 @@
 #   show                              print the substrate operator API key
 #   whoami                            print the operator identity (org, user, scopes)
 #   issue <name> [scopes] [days]      mint a new API key (external peer / spoke / vessel)
+#   person <name> [days]              mint a read,write key and mark owner_kind=person in one step
+#   operator <name> [days]            mint a read,write key marked owner_kind=operator in one step
 #   join <name> [scopes] [days]       mint a key for a joining node and print ONE join
 #                                     token (this fleet's advertised discovery endpoint +
 #                                     the key) and the command the joiner runs
@@ -175,6 +177,46 @@ case "$cmd" in
         persist_admin_key "$key"
       fi
     fi
+    echo "The full key is shown ONCE and never stored — save it now." >&2
+    echo "$key"
+    ;;
+
+  person)
+    name="${1:-}"; [[ -n "$name" ]] || die "usage: substrate-key person <name> [expires_days]"
+    days="${2:-}"
+    resolve_identity
+    mint_jwt admin 300
+    body="{\"user_id\":\"$USER_ID\",\"org_id\":\"$ORG_ID\",\"scopes\":[\"read\",\"write\"],\"name\":$(jq -nc --arg n "$name" '$n')"
+    if [[ -n "$days" ]]; then body+=",\"expires_in_days\":$days"; fi
+    body+="}"
+    resp=$(curl -s "$IDENTITY/v1/keys/issue" -H "Content-Type: application/json" \
+             -H "Authorization: Bearer $JWT" -d "$body")
+    key=$(echo "$resp" | jq -r '.data.key // empty')
+    key_id=$(echo "$resp" | jq -r '.data.key_id // empty')
+    [[ -n "$key" && -n "$key_id" ]] || die "person key issuance failed: $resp"
+    mark_key="${SUBSTRATE_ADMIN_KEY:-$METABOB_API_KEY}"
+    mark_resp=$(curl -s "$IDENTITY/v2/impulses/resolve" -H "Content-Type: application/json" \
+                  -K <(apikey_cfg "$mark_key") \
+                  -d "{\"impulse\":{\"pointer\":{\"type\":\"apiKey_write\",\"key_id\":\"$key_id\",\"owner_kind\":\"person\"}}}")
+    [[ "$(echo "$mark_resp" | jq -r '.success // false')" == "true" ]] || die "key $key_id issued but marking owner_kind=person failed: $mark_resp"
+    echo "$resp" | jq -r '"key_id     : " + .data.key_id, "owner_kind : person", "expires_at : " + (.data.expires_at // "never")' >&2
+    echo "The full key is shown ONCE and never stored — save it now." >&2
+    echo "$key"
+    ;;
+
+  operator)
+    name="${1:-}"; [[ -n "$name" ]] || die "usage: substrate-key operator <name> [expires_days]"
+    days="${2:-}"
+    resolve_identity
+    mint_jwt admin 300
+    body="{\"user_id\":\"$USER_ID\",\"org_id\":\"$ORG_ID\",\"scopes\":[\"read\",\"write\"],\"owner_kind\":\"operator\",\"name\":$(jq -nc --arg n "$name" '$n')"
+    if [[ -n "$days" ]]; then body+=",\"expires_in_days\":$days"; fi
+    body+="}"
+    resp=$(curl -s "$IDENTITY/v1/keys/issue" -H "Content-Type: application/json" \
+             -H "Authorization: Bearer $JWT" -d "$body")
+    key=$(echo "$resp" | jq -r '.data.key // empty')
+    [[ -n "$key" ]] || die "operator key issuance failed: $resp"
+    echo "$resp" | jq -r '"key_id     : " + .data.key_id, "owner_kind : operator", "expires_at : " + (.data.expires_at // "never")' >&2
     echo "The full key is shown ONCE and never stored — save it now." >&2
     echo "$key"
     ;;

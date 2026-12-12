@@ -69,14 +69,19 @@ function entryFor(rel: string, excluded: readonly string[]): string | null {
   }
   return null;
 }
-describe("the model service on the protected list", () => {
+describe("the model service and human surface on the protected list", () => {
   const excluded = (): string[] => JSON.parse(readFileSync(SCOPE_FILE, "utf8")).autonomyScope.excluded_paths;
-  it("[MUST-FAIL] its main file is not on the list, so a change to it needs no person", () => {
+  it("[MUST-FAIL] llm-resolver main and metering files are not on the list (Law 4: no in-code spend cap lock)", () => {
     expect(entryFor("repos/llm-resolver-vessel/src/index.ts", excluded())).toBeNull();
+    expect(entryFor("repos/llm-resolver-vessel/src/dispatch-budget.ts", excluded())).toBeNull();
   });
-  it("[GUARD] its spending-limit file and that file's test stay on it", () => {
-    expect(entryFor("repos/llm-resolver-vessel/src/dispatch-budget.ts", excluded())).toBe("repos/llm-resolver-vessel/src/dispatch-budget.ts");
-    expect(entryFor("repos/llm-resolver-vessel/src/dispatch-budget.test.ts", excluded())).toBe("repos/llm-resolver-vessel/src/dispatch-budget.test.ts");
+  it("[GUARD] human-surface auth/CSP files stay protected while views and UI primitives are autonomously evolvable", () => {
+    expect(entryFor("repos/human-surface-vessel/src/inbound-auth.ts", excluded())).toBe("repos/human-surface-vessel/src/inbound-auth.ts");
+    expect(entryFor("repos/human-surface-vessel/src/caller-credential.ts", excluded())).toBe("repos/human-surface-vessel/src/caller-credential.ts");
+    expect(entryFor("repos/human-surface-vessel/src/person-session.ts", excluded())).toBe("repos/human-surface-vessel/src/person-session.ts");
+    expect(entryFor("repos/human-surface-vessel/src/page-frame.ts", excluded())).toBe("repos/human-surface-vessel/src/page-frame.ts");
+    expect(entryFor("repos/human-surface-vessel/src/ui-views.ts", excluded())).toBeNull();
+    expect(entryFor("repos/human-surface-vessel/ui/src/Surface.tsx", excluded())).toBeNull();
   });
 });
 
