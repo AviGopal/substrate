@@ -114,6 +114,13 @@ has_admin_scope() { # $1=comma-separated scopes
   case ",$1," in *,admin,*) return 0 ;; *) return 1 ;; esac
 }
 
+is_remote_identity() {
+  case "$IDENTITY" in
+    http://127.*|http://localhost*|http://\[::1\]*|https://127.*|https://localhost*|https://\[::1\]*|*.invalid*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
 mint_jwt() { # $1=role $2=expires_seconds
   local j role="${1:-admin}" key="$METABOB_API_KEY"
   # An admin/owner-role JWT requires an admin-scoped credential once
@@ -126,7 +133,12 @@ mint_jwt() { # $1=role $2=expires_seconds
         -K <(apikey_cfg "$key") \
         -d "{\"user_id\":\"$USER_ID\",\"org_id\":\"$ORG_ID\",\"role\":\"$role\",\"expires_in_seconds\":${2:-900}}")
   JWT=$(echo "$j" | jq -r '.data.token // empty')
-  [[ -n "$JWT" ]] || die "JWT generation failed: $j"
+  if [[ -z "$JWT" ]]; then
+    if [[ "$role" == "admin" || "$role" == "owner" ]] && is_remote_identity; then
+      die "this container is a spoke using remote identity-vessel ($IDENTITY) and holds no valid hub admin credential — run substrate-key on the hub container instead ($j)"
+    fi
+    die "JWT generation failed: $j"
+  fi
 }
 
 cmd="${1:-}"; shift || true
@@ -194,9 +206,8 @@ case "$cmd" in
     key=$(echo "$resp" | jq -r '.data.key // empty')
     key_id=$(echo "$resp" | jq -r '.data.key_id // empty')
     [[ -n "$key" && -n "$key_id" ]] || die "person key issuance failed: $resp"
-    mark_key="${SUBSTRATE_ADMIN_KEY:-$METABOB_API_KEY}"
-    mark_resp=$(curl -s "$IDENTITY/v2/impulses/resolve" -H "Content-Type: application/json" \
-                  -K <(apikey_cfg "$mark_key") \
+    mark_resp=$(curl -s "$IDENTITY/v1/auth/resolve" -H "Content-Type: application/json" \
+                  -H "Authorization: Bearer $JWT" \
                   -d "{\"impulse\":{\"pointer\":{\"type\":\"apiKey_write\",\"key_id\":\"$key_id\",\"owner_kind\":\"person\"}}}")
     [[ "$(echo "$mark_resp" | jq -r '.success // false')" == "true" ]] || die "key $key_id issued but marking owner_kind=person failed: $mark_resp"
     echo "$resp" | jq -r '"key_id     : " + .data.key_id, "owner_kind : person", "expires_at : " + (.data.expires_at // "never")' >&2

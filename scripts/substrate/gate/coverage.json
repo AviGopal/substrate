@@ -1950,7 +1950,7 @@
     },
     "/usr/local/bin/substrate-key": {
       "src": "scripts/substrate/substrate-key.sh",
-      "src_blob": "0aa723d223f7645d1121c9612ba03d58d7e515c1",
+      "src_blob": "fc1005aff7fb57c32f941b742bdcf5a93c8c218d",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -1959,7 +1959,7 @@
       "evidence": {
         "accepted": "0dc22435f44c0149ec4f6fc2cdd94650a3f2208f",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "47d71a45352d6640d68b3eb9a3f17ae1ad888d71"
+        "mutated_blob": "92a573c62306fd219c351b66c3b5cfc7561ad12f"
       }
     },
     "/usr/local/bin/substrate-manifest": {
