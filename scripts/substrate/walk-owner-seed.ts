@@ -111,7 +111,7 @@ function buildSchemas(): Row[] {
   const requestBase: Row = {
     target: "request",
     description: `Choose the next single call pointer ({type, ...}) from reads shape_inputs to advance what is asked — or inspect and adapt after a failure, outcome with r=0, or mismatch — or {"none": "<why>"} when no further call is needed. ${USES_WORDS} ${JSON_ONLY}`,
-    context_budget: 163840, reads_budget: 16384,
+    context_budget: 65536, reads_budget: 16384,
     rank_context: true,
     schema: {
       type: "object",
@@ -136,11 +136,10 @@ function buildSchemas(): Row[] {
       { shape: "request", keep: true },
       { answers_a_call: true, keep: true },
       { shape: "repository", latest_by: "repo", keep: true },
-      "answer", "outcome", "hop", "failure",
-      { shape: "infra_window", latest_by: "window_id" },
+      "answer", "outcome", "land_verdict", "hop", "failure",
     ],
     keep_share: 0.75,
-    reads: [{ type: "shapeDescriptions", declared: true }, { type: "record_read", shape: "gap", latest_by: "gap_id" }, { type: "conceptSearch", optional: true, query: { "x-inputs": ["what", "summary", "signature", "claim"], optional: true }, limit: 6 }],
+    reads: [{ type: "shapeDescriptions", declared: true }, { type: "conceptSearch", optional: true, query: { "x-inputs": ["what", "summary", "signature", "claim"], optional: true }, limit: 6 }],
   };
 
   const landBase: Row = {
@@ -194,7 +193,7 @@ function buildSchemas(): Row[] {
           target: { type: "string", pattern: "^[a-z][a-z0-9_]{2,63}$" },
           description: { type: "string", minLength: 1 },
           schema: { type: "object" },
-          inputs: { type: "array", minItems: 1 },
+          inputs: { type: "array", minItems: 1, maxItems: 1 },
           context: { type: "array" },
           supersedes: { type: "string", pattern: "^[a-z][a-z0-9_]{2,63}$" },
           uses: USES,
