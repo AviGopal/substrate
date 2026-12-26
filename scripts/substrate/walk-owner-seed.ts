@@ -136,6 +136,7 @@ function buildSchemas(): Row[] {
       { shape: "request", keep: true },
       { answers_a_call: true, keep: true },
       { shape: "repository", latest_by: "repo", keep: true },
+      { shape: "substrateCondition", latest_by: "writer" },
       "answer", "outcome", "land_verdict", "hop", "failure",
     ],
     keep_share: 0.75,
@@ -330,9 +331,11 @@ async function main(): Promise<void> {
   await seedLeafRhythm("posterior_drift_check", 15);
   await seedLeafRhythm("target_watch", 40, 60_000);
   await seedLeafRhythm("surface_watch", 40, 60_000);
+  await seedLeafRhythm("condition_observe", 40, 60_000);
 
   await ensureAbsent({ shape: "arm", vessel_id: "walk-vessel", arm: "treated", as_of_seq: MAX_SEQ }, { vessel_id: "walk-vessel" }, "arm walk-vessel");
   await ensure({ shape: "shape_description", of: "gap", written_by_role: "detector", words: ["summary"], description: "A check a detector made failed (gap_id, status open|closed, category, severity, summary, repo, meta)." }, { of: "gap" }, "shape_description gap");
+  await ensure({ shape: "shape_description", of: "substrateCondition", written_by_role: "detector", words: ["condition_digest"], description: "Ambient condition facets across idle, maintenance, exploration, reflection, and learning regimes (condition_digest, idle, maintenance, exploration, reflection, learning)." }, { of: "substrateCondition" }, "shape_description substrateCondition");
   for (const d of [
     { of: "world_changed", words: ["what"], description: "Something a person or the owner asked for (what)." },
     { of: "answer", words: ["text"], description: "The walk's answer to a request (text)." },

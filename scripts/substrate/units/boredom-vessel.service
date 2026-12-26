@@ -1,42 +1,24 @@
 [Unit]
-Description=boredom-vessel — concurrent dispatch pool daemon
-# Held (masked by the inventory) until its overhaul rebuilds it as a writer of condition rows. Its dispatch conduit,
-# light-dispatch-vessel, is retired, so nothing here orders after it or names its address.
-# goal-host is no longer in the image. boredom found it through discovery, so its
-# /run-goal dispatches now fail soft as "goal-host undiscovered" until its output
-# becomes a request row in records.
+Description=boredom-vessel (Law-5 ambient substrateCondition transducer)
+After=network.target discovery-vessel.service records-vessel.service
 
 [Service]
-# Type=simple (was oneshot): boredom now runs as a long-lived daemon that
-# maintains MAX_CONCURRENT in-flight dispatches and reacts to WS completion
-# events. The 5-minute timer cadence is retired — throughput is paced by the
-# pool, not the systemd clock.
-#
-# Backwards-compat: BOREDOM_DAEMON_MODE=0 in the env file switches the binary
-# back to oneshot behaviour for rollback without touching the unit file.
 Type=simple
 EnvironmentFile=/etc/substrate/env
-Environment=DEV_VESSEL_ENDPOINT=http://127.0.0.1:8090
-Environment=BOREDOM_DAEMON_MODE=1
-Environment=BOREDOM_MAX_CONCURRENT=3
-Environment=BOREDOM_MIN_DISPATCH_INTERVAL_MS=2000
-Environment=BOREDOM_POOL_LOOP_INTERVAL_MS=5000
-Environment=BOREDOM_STATE_REFRESH_MS=30000
-Environment=BOREDOM_IN_FLIGHT_TIMEOUT_MS=900000
-Environment=BOREDOM_IDLE_WINDOW_SECONDS=300
+Environment=PORT=8540
+Environment=HOST=0.0.0.0
+Environment=VESSEL_ID=boredom-vessel
+Environment=VESSEL_ENDPOINT=http://127.0.0.1:8540
+Environment=DISCOVERY_URL=http://127.0.0.1:8100
 WorkingDirectory=/vessels/boredom-vessel
-ExecStart=/root/.bun/bin/bun /vessels/boredom-vessel/src/index.ts --daemon
-Restart=always
-RestartSec=10
+ExecStart=/root/.bun/bin/bun /vessels/boredom-vessel/src/index.ts
+ExecStopPost=-/usr/local/bin/discovery-deregister boredom-vessel
+Restart=on-failure
+RestartSec=5
 MemoryHigh=512M
 MemoryMax=1G
 StandardOutput=journal
 StandardError=journal
-
-# Smoke test:
-#   systemctl restart boredom-vessel.service
-#   journalctl -u boredom-vessel -f
-#   # Should log: "[pool] daemon starting:" then repeated "[pool] dispatched goal[N]"
 
 [Install]
 WantedBy=multi-user.target

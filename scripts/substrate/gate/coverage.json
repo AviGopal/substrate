@@ -100,7 +100,7 @@
     },
     "/usr/lib/systemd/system/boredom-vessel.service": {
       "src": "scripts/substrate/units/boredom-vessel.service",
-      "src_blob": "337fd94f7de7f155f24f063da868ddc61adbc269",
+      "src_blob": "f910831ea1a7f11adb492dd5aae2754b06f7d39b",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -109,7 +109,7 @@
       "evidence": {
         "accepted": "claimed by coverage-claim-units.sh; earned by image-coverage-map.check.sh",
         "mutation": "rewrite ExecStart= to /bin/true",
-        "mutated_blob": "613bcc0330d7237978d1756f23b0657e63d4698f"
+        "mutated_blob": "ddca798dd50c6770d13a67857a1a3ea7f38deb60"
       }
     },
     "/usr/lib/systemd/system/boredom-vessel.service.d/10-secrets-out-of-reach.conf": {
@@ -128,7 +128,7 @@
     },
     "/usr/lib/systemd/system/boredom-vessel.service.d/watchdog.conf": {
       "src": "scripts/substrate/units/boredom-vessel.service.d/watchdog.conf",
-      "src_blob": "20e5b207a0ed69442fb17b732003b22e068532e7",
+      "src_blob": "e20f2c314b8b49d59fae682cb05c9828126866cb",
       "level": "parse",
       "reason": "mutation-proven",
       "fixtures": [
@@ -137,7 +137,7 @@
       "evidence": {
         "accepted": "7ff4bdbb20a275deec3073e438bc5bf55d4f3908",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "af23baffbbf7b391df8a5fd62b05b00777326e5d"
+        "mutated_blob": "392960a3a66557cd2d5dec4948e4eeb7f9ef69cd"
       }
     },
     "/usr/lib/systemd/system/boredom-vessel.timer": {
@@ -2181,7 +2181,7 @@
     },
     "/usr/local/share/substrate/active-scripts/vessels.inventory.json": {
       "src": "scripts/substrate/vessels.inventory.json",
-      "src_blob": "8ca40b966c97bb06df3e24f74efed36ed8f87ac5",
+      "src_blob": "55dac1fd7711e11a9b6ad14da82771e460b8fb4f",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2286,7 +2286,7 @@
     },
     "/usr/local/share/substrate/vessels.inventory.json": {
       "src": "scripts/substrate/vessels.inventory.json",
-      "src_blob": "8ca40b966c97bb06df3e24f74efed36ed8f87ac5",
+      "src_blob": "55dac1fd7711e11a9b6ad14da82771e460b8fb4f",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2441,7 +2441,7 @@
     },
     "/usr/local/share/substrate/active-scripts/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "b34325bf220279e355c24c4cc5421303ffb1e995",
+      "src_blob": "0a3839b6bbee8ab84658b2112d350566ab9cb413",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2451,12 +2451,12 @@
       "evidence": {
         "accepted": "claimed by hand with walk-owner-seed-rows.sh and walk-owner-seed-repositories.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "dc720ea24ec27a79ad80c70c0ff200f1e339e680"
+        "mutated_blob": "63015320e5ae7a69d54d538110f22f1920d6a2b8"
       }
     },
     "/vessels/walk-owner-seed.ts": {
       "src": "scripts/substrate/walk-owner-seed.ts",
-      "src_blob": "b34325bf220279e355c24c4cc5421303ffb1e995",
+      "src_blob": "0a3839b6bbee8ab84658b2112d350566ab9cb413",
       "level": "behaviour",
       "reason": "mutation-proven",
       "fixtures": [
@@ -2466,7 +2466,7 @@
       "evidence": {
         "accepted": "claimed by hand with walk-owner-seed-rows.sh and walk-owner-seed-repositories.sh; earned by image-coverage-map.check.sh",
         "mutation": "insert `exit 99` after line 1",
-        "mutated_blob": "dc720ea24ec27a79ad80c70c0ff200f1e339e680"
+        "mutated_blob": "63015320e5ae7a69d54d538110f22f1920d6a2b8"
       }
     },
     "/usr/lib/systemd/system/records-vessel.service.d/50-restart-with-deps.conf": {

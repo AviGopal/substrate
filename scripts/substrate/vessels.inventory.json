@@ -181,17 +181,17 @@
     },
     {
       "unit": "boredom-vessel.timer",
-      "_comment": "HELD for rebuild, not retired: masked under every selection until the boredom overhaul (task agf_a813vq0tu2ye) rebuilds it as a writer of condition rows the walk reads, and that task lifts this mark. Its loop dispatched development-vessel templates through light-dispatch (retired above) and wrote snapshots to the removed development-vessel; none had a reader.",
-      "role": "compute",
+      "_comment": "RETIRED: out-of-band systemd cron pokes are retired; walk-vessel schedules condition_observe through owner rhythm rows in records.",
+      "role": "walker",
       "repo": "boredom-vessel",
       "retired": true
     },
     {
-      "_comment": "The .service is the unit that actually runs the selection loop; the .timer above only pokes it. apply-inventory.sh masks by exact unit name, so listing only the .timer left boredom-vessel.service ungoverned by role selection \u2014 it ran on a hub whose role group excludes compute, where its only dispatch conduit (light-dispatch-vessel.service, compute, correctly masked) was absent. Every dispatch then failed to connect, and the connect-error path records a FAILURE OUTCOME per template, so infrastructure absence was written into the shared learning store as arm quality. Both units must carry the same role.",
+      "_comment": "Law-5 ambient condition transducer (agf_a813vq0tu2ye): serves condition_observe and condition_read, emitting shared_condition substrateCondition rows on structural regime transitions for walk-vessel.",
       "unit": "boredom-vessel.service",
-      "role": "compute",
+      "role": "walker",
       "repo": "boredom-vessel",
-      "retired": true
+      "health_port": 8540
     },
     {
       "unit": "stateful-ui-vessel.service",

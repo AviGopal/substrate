@@ -11,15 +11,6 @@
 #
 # Format: one NAME per line, optionally followed by a note.
 AUTO_DESCRIBE_RESOLVERS            on/off switch
-BOREDOM_AUTOPROMOTE_INTERVAL_MS    cadence
-BOREDOM_DAEMON_MODE                mode switch
-BOREDOM_EXERCISE_INTERVAL_MS       cadence
-BOREDOM_IDLE_WINDOW_SECONDS        idle threshold
-BOREDOM_IN_FLIGHT_TIMEOUT_MS       timeout
-BOREDOM_MAX_CONCURRENT             concurrency clamp
-BOREDOM_MIN_DISPATCH_INTERVAL_MS   dispatch throttle
-BOREDOM_POOL_LOOP_INTERVAL_MS      cadence
-BOREDOM_STATE_REFRESH_MS           cadence
 DB_MAINTENANCE                     on/off switch
 EMIT_GAPS                          on/off switch
 MAX_PEER_DEPTH                     federation fan-out cap
